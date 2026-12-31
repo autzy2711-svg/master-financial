@@ -4,6 +4,7 @@ import { Store } from './data/store';
 import { History } from './ui/history';
 import { C, Icon } from './ui/parts';
 import { Record } from './ui/record';
+import { fitViewport } from './ui/viewport';
 import './ui/styles.css';
 
 const AWAY_MS = 2 * 60_000;
@@ -28,12 +29,24 @@ function App() {
 
   const item = (id: typeof tab, name: string, icon: 'add' | 'checklist') =>
     <button type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon name={icon} size={26} color={tab === id ? C.teal : C.muted} />{name}</button>;
-  return <div class="screen">
+  const nav = !(tab === 'history' && editing);
+  return <div class={'screen' + (nav ? ' with-nav' : '')}>
+    <div class="edge" />
     <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}</div>
-    {!(tab === 'history' && editing) && <nav class="nav">{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}</nav>}
+    {nav && <nav class="nav">{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}</nav>}
   </div>;
 }
 
+fitViewport();
 render(<App />, document.getElementById('app')!);
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(console.error);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // มีรุ่นใหม่และยังไม่ได้แตะอะไร = เปลี่ยนไปใช้เลย ถ้าเริ่มพิมพ์แล้วรอเปิดครั้งหน้า ยอดที่พิมพ์จะไม่หาย
+  let touched = false;
+  const had = !!navigator.serviceWorker.controller;
+  addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched) location.reload(); });
+  void navigator.serviceWorker.register('./sw.js').catch(console.error);
+}
+// แป้นพิมพ์ของ iPhone เลื่อนหน้าขึ้น ปิดแล้วให้กลับที่เดิม
+addEventListener('focusout', () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); }, 50));

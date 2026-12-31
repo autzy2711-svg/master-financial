@@ -42,7 +42,7 @@ export function Amount({ text, tight, children }: { text: string; tight?: boolea
   const shown = Number(whole).toLocaleString('en-US') + (dec === undefined ? '' : '.' + dec);
   const size = Math.min(SIZES[Math.min(shown.length, 12)]!, tight ? 96 : 132);
   return <div class="band amount">
-    <div class="amount-value" aria-live="off"><span class={'num' + (/[1-9]/.test(text) ? '' : ' zero')} data-amount style={{ fontSize: `min(${size}px, ${(size / 4.3).toFixed(1)}vw)` }}>{shown}</span><span class="unit">บาท</span></div>
+    <div class="amount-value" aria-live="off"><span class={'num' + (/[1-9]/.test(text) ? '' : ' zero')} data-amount style={{ fontSize: `min(${size}px, ${(size / 4.3).toFixed(1)}vw, 98cqh)` }}>{shown}</span><span class="unit">บาท</span></div>
     {children}
   </div>;
 }
