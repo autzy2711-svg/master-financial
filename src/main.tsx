@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Store } from './data/store';
 import { History } from './ui/history';
 import { C, Icon } from './ui/parts';
+import { PlanPage } from './ui/plan';
 import { Record } from './ui/record';
+import { SettingsPage } from './ui/settings';
+import { SummaryPage } from './ui/summary';
 import { fitViewport } from './ui/viewport';
 import './ui/styles.css';
 
@@ -12,9 +15,11 @@ const AWAY_MS = 2 * 60_000;
 function App() {
   const [store, setStore] = useState<Store | null>(null);
   const [broken, setBroken] = useState(false);
-  const [tab, setTab] = useState<'record' | 'history'>('record');
+  const [tab, setTab] = useState<'record' | 'history' | 'plan' | 'summary' | 'settings'>('record');
   const [editing, setEditing] = useState<string | null>(null);
-  const open = useRef(editing); open.current = editing;
+  const [form, setForm] = useState(false);
+  const nav = !form && !(tab === 'history' && editing);
+  const open = useRef(false); open.current = !nav;
 
   useEffect(() => {
     Store.open().then(setStore, (e) => { console.error(e); setBroken(true); });
@@ -27,13 +32,16 @@ function App() {
 
   if (broken) return <div class="screen"><div class="empty" style={{ padding: '0 32px', textAlign: 'center' }}><Icon name="warn" size={64} color={C.amber} />เปิดที่เก็บข้อมูลในเครื่องไม่ได้ ปิดแอปแล้วเปิดใหม่ ถ้าใช้โหมดส่วนตัวให้เปลี่ยนเป็นโหมดปกติ</div></div>;
 
-  const item = (id: typeof tab, name: string, icon: 'add' | 'checklist') =>
-    <button type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon name={icon} size={26} color={tab === id ? C.teal : C.muted} />{name}</button>;
-  const nav = !(tab === 'history' && editing);
+  const item = (id: typeof tab, name: string, icon: 'add' | 'checklist' | 'target' | 'assessment') => {
+    const on = tab === id || (id === 'summary' && tab === 'settings'); // ตั้งค่าอยู่ใต้หน้าสรุป
+    return <button type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(id)}><Icon name={icon} size={26} color={on ? C.teal : C.muted} />{name}</button>;
+  };
   return <div class={'screen' + (nav ? ' with-nav' : '')}>
     <div class="edge" />
-    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}</div>
-    {nav && <nav class="nav">{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}</nav>}
+    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
+      {tab === 'plan' && store && <PlanPage store={store} form={setForm} />}{tab === 'summary' && store && <SummaryPage store={store} settings={() => setTab('settings')} />}
+      {tab === 'settings' && store && <SettingsPage store={store} form={setForm} back={() => setTab('summary')} />}</div>
+    {nav && <nav class="nav">{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>}
   </div>;
 }
 

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import type { Store } from '../data/store';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Receipt, Store } from '../data/store';
 import { addDays, dayOf, type Day, type Moment } from '../engine/dates';
 import { RuleError } from '../engine/types';
 import glyphs from './glyphs.json';
@@ -37,12 +37,13 @@ export function pressKey(a: string, k: string): string {
 export const typed = (satang: number): string => String(Math.floor(satang / 100)) + (satang % 100 ? '.' + String(satang % 100).padStart(2, '0') : '');
 
 const SIZES = [132, 132, 132, 132, 132, 124, 108, 90, 82, 74, 66, 60, 56];
-export function Amount({ text, tight, children }: { text: string; tight?: boolean; children?: ComponentChildren }) {
+export function Amount({ text, tight, unit = 'บาท', head, children }: { text: string; tight?: boolean; unit?: string; head?: ComponentChildren; children?: ComponentChildren }) {
   const [whole, dec] = text.split('.') as [string, string | undefined];
   const shown = Number(whole).toLocaleString('en-US') + (dec === undefined ? '' : '.' + dec);
   const size = Math.min(SIZES[Math.min(shown.length, 12)]!, tight ? 96 : 132);
-  return <div class="band amount">
-    <div class="amount-value" aria-live="off"><span class={'num' + (/[1-9]/.test(text) ? '' : ' zero')} data-amount style={{ fontSize: `min(${size}px, ${(size / 4.3).toFixed(1)}vw, 98cqh)` }}>{shown}</span><span class="unit">บาท</span></div>
+  return <div class={'band amount' + (head ? ' headed' : '')}>
+    {head}
+    <div class="amount-value" aria-live="off"><span class={'num' + (/[1-9]/.test(text) ? '' : ' zero')} data-amount style={{ fontSize: `min(${size}px, ${(size / 4.3).toFixed(1)}vw, 98cqh)` }}>{shown}</span><span class="unit">{unit}</span></div>
     {children}
   </div>;
 }
@@ -106,4 +107,32 @@ export function useLive(store: Store | null): void {
     tick(); document.addEventListener('visibilitychange', back);
     return () => { off?.(); clearTimeout(timer); document.removeEventListener('visibilitychange', back); };
   }, [store]);
+}
+
+export const Bar = ({ part, of, gold }: { part: number; of: number; gold?: boolean }) => <div class={'bar' + (gold ? ' full' : '')}><div style={{ width: `${Math.min(100, (part / of) * 100)}%` }} /></div>;
+
+/** ทำคำสั่งแล้วแสดงผลพร้อมเลิกทำที่หน้ารายการ คืนข้อความผิดพลาดให้หน้าฟอร์มแสดงเอง */
+export function useRun(store: Store) {
+  const [msg, setMsg] = useState<{ text: string; receipt?: Receipt } | null>(null);
+  const busy = useRef(false);
+  async function run(cmd: Parameters<Store['run']>[0], text: string): Promise<string | null> {
+    if (busy.current) return null;
+    busy.current = true;
+    try { const receipt = await store.run(cmd); setMsg(receipt && { text, receipt }); return null; }
+    catch (e) { return errorText(e); }
+    finally { busy.current = false; }
+  }
+  async function undo() {
+    if (!msg?.receipt || busy.current) return;
+    busy.current = true;
+    try { await store.undo(msg.receipt); setMsg(null); } catch (e) { setMsg({ text: errorText(e) }); }
+    finally { busy.current = false; }
+  }
+  const toast = msg && <div class="toast"><Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} /></div>;
+  return { run, toast, clear: () => setMsg(null) };
+}
+
+/** หน้าฟอร์มเต็มจอ ซ่อนแถบล่างระหว่างเปิดอยู่ */
+export function useForm(form: (open: boolean) => void): void {
+  useLayoutEffect(() => { form(true); return () => form(false); }, []);
 }
