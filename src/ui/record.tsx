@@ -1,17 +1,18 @@
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Receipt, Store } from '../data/store';
-import type { Moment } from '../engine/dates';
+import { dayOf, type Moment } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
 import { summarize } from '../engine/summary';
 import type { EntryInput, Via } from '../engine/types';
-import { Amount, C, Chip, errorText, focusOnce, Icon, Keypad, Message, newId, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, WhenTool } from './parts';
+import { Clash, duplicateOf, PickSlip, SlipBand, slipNote, SlipZoom, useSlip } from './slip';
+import { Amount, C, Chip, errorText, focusOnce, grouped, Icon, Keypad, Message, newId, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, WhenTool } from './parts';
 
 type Mode = 'pay' | 'in' | 'due';
 interface Draft { amt: string; mode: Mode; via: Via; at: Moment | null; note: string }
 const FRESH: Draft = { amt: '0', mode: 'pay', via: 'bank', at: null, note: '' };
 type Msg = { text: string; receipt?: Receipt; draft?: Draft } | null;
 
-export function Record({ store, hidden }: { store: Store | null; hidden: boolean }) {
+export function Record({ store, hidden, form }: { store: Store | null; hidden: boolean; form: (open: boolean) => void }) {
   useLive(store);
   const [draft, setDraft] = useState(FRESH);
   const [msg, setMsg] = useState<Msg>(null);
@@ -22,16 +23,26 @@ export function Record({ store, hidden }: { store: Store | null; hidden: boolean
 
   const amount = parseBaht(draft.amt) ?? 0;
 
+  // ---- สลิป ใส่เฉพาะช่องที่ผู้ใช้ยังไม่ได้แก้เองระหว่างรออ่าน ----
+  const [zoom, setZoom] = useState(false);
+  const { slip, pick, drop, other } = useSlip(() => store!.now, (r) => setDraft((d) => ({ ...d, amt: d.amt === '0' && r.amount ? typed(r.amount) : d.amt, at: d.at ?? r.at ?? null })));
+  useLayoutEffect(() => { form(!!slip); if (!slip) setZoom(false); }, [!slip]);
+  const start = (f: File) => { setDraft((d) => ({ ...FRESH, mode: d.mode })); setMsg(null); setNaming(null); setNoting(false); void pick(f); };
+  const leave = () => { drop(); setDraft(FRESH); setMsg(null); setNaming(null); setNoting(false); };
+
   /** แตะหมวดแล้วลงบัญชีทันที ยอดบนจอล้างก่อน แตะซ้ำจึงไม่ลงซ้ำ ถ้าลงไม่สำเร็จยอดที่พิมพ์กลับมาครบ */
   async function save(make: (base: { id: string; at: Moment; amount: number; note?: string }) => EntryInput, needAmount = 'พิมพ์ยอดก่อนแตะหมวด') {
     if (!store || busy.current) return;
+    if (slip && !slip.read) return setMsg({ text: 'กำลังอ่านสลิป รอสักครู่' });
+    if (slip && duplicateOf(store.state, slip, amount, draft.at ?? store.now)) return;
     if (amount === 0) { if (!msg?.receipt) setMsg({ text: needAmount }); return; }
     busy.current = true;
     const was = draft;
     setDraft(FRESH); setNoting(false);
     try {
-      const receipt = await store.run({ do: 'addEntry', entry: make({ id: newId(), at: was.at ?? store.now, amount, note: was.note }) });
-      setMsg({ text: `${was.mode === 'in' ? 'รับ' : 'บันทึก'} ${formatBaht(amount)} บาทแล้ว`, receipt: receipt ?? undefined, draft: was });
+      const receipt = await store.run({ do: 'addEntry', entry: { ...make({ id: newId(), at: was.at ?? store.now, amount, note: was.note }), ...(slip?.read?.ref ? { ref: slip.read.ref } : {}) } });
+      setMsg({ text: `${was.mode === 'in' ? 'รับ' : 'บันทึก'} ${formatBaht(amount)} บาทแล้ว`, receipt: receipt ?? undefined, draft: slip ? FRESH : was });
+      drop();
       void navigator.storage?.persist?.();
     } catch (e) {
       setDraft(was); setMsg({ text: errorText(e) });
@@ -63,20 +74,23 @@ export function Record({ store, hidden }: { store: Store | null; hidden: boolean
   const count = cats.length + 1;
   const tall = draft.mode !== 'due' && !open && count > 8;
 
+  const hit = slip && state ? duplicateOf(state, slip, amount, draft.at ?? store!.now) : null;
+  const vias = <div class="row" style={{ visibility: draft.mode === 'in' ? 'hidden' : 'visible' }}>{!slip && <span class="grow muted" style={{ fontSize: '15px' }}>จ่ายด้วย</span>}
+    <Chip on={draft.via === 'bank'} tap={() => change({ via: 'bank' })}>ธนาคาร</Chip><Chip on={draft.via === 'card'} tap={() => change({ via: 'card' })}>บัตร</Chip></div>;
+
+  if (slip && zoom) return <SlipZoom slip={slip} close={() => setZoom(false)} />;
   return <div class="screen" hidden={hidden}>
     <section class="main">
-      <div class="row modes">{([['pay', 'จ่าย'], ['in', 'รับ'], ['due', 'บิล บัตร ออม']] as const).map(([id, t]) =>
+      <div class={'row modes' + (slip ? ' slipping' : '')}>{slip && <button type="button" class="square" aria-label="ยกเลิกสลิป" onClick={leave}><Icon name="close" size={24} /></button>}{([['pay', 'จ่าย'], ['in', 'รับ'], ['due', 'บิล บัตร ออม']] as const).map(([id, t]) =>
         <Chip key={id} on={draft.mode === id} tap={() => { change({ mode: id }); setNaming(null); }}>{t}</Chip>)}</div>
-      <Amount text={draft.amt} tight={tall}>
-        <div class="row" style={{ visibility: draft.mode === 'in' ? 'hidden' : 'visible' }}><span class="grow muted" style={{ fontSize: '15px' }}>จ่ายด้วย</span>
-          <Chip on={draft.via === 'bank'} tap={() => change({ via: 'bank' })}>ธนาคาร</Chip><Chip on={draft.via === 'card'} tap={() => change({ via: 'card' })}>บัตร</Chip></div>
-      </Amount>
+      {slip ? <SlipBand slip={slip} shown={grouped(draft.amt)} zero={!amount} note={slipNote(slip, amount, !!draft.at)} zoom={() => setZoom(true)}>{vias}</SlipBand>
+        : <Amount text={draft.amt} tight={tall}>{vias}</Amount>}
       <div class="slot">
-        {msg ? <Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} />
+        {msg ? <><Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} />{msg.receipt && <PickSlip small pick={start} />}</>
           : noting ? <NoteField note={draft.note} set={(note) => setDraft((d) => ({ ...d, note }))} close={() => setNoting(false)} />
-            : store && <><WhenTool value={draft.at ?? store.now} manual={!!draft.at} store={store} set={(at) => change({ at })} /><NoteTool note={draft.note} open={() => setNoting(true)} /></>}
+            : store && <><WhenTool value={draft.at ?? store.now} manual={!!draft.at} store={store} set={(at) => change({ at })} /><NoteTool note={draft.note} open={() => setNoting(true)} />{!slip && <PickSlip pick={start} />}</>}
       </div>
-      {!store ? <div class="tiles" /> : open
+      {!store ? <div class="tiles" /> : hit ? <Clash state={store.state} hit={hit} today={dayOf(store.now)} leave={leave} other={other} /> : open
         ? <form style={{ flex: 'none', height: '132px', display: 'flex', flexDirection: 'column', gap: '8px' }} onSubmit={(e) => { e.preventDefault(); void makeCategory(); }}>
           <input class="field" style={{ height: '62px' }} aria-label="ชื่อหมวด" placeholder={kind === 'in' ? 'ชื่อหมวด เช่น ค่าสอน' : 'ชื่อหมวด เช่น กาแฟ'} maxLength={30} enterkeyhint="done" autocomplete="off" value={name} ref={first ? undefined : focusOnce} onInput={(e) => setNaming(e.currentTarget.value)} />
           <div class="row">{!first && <button type="button" class="btn" style={{ flex: 1, height: '62px' }} onClick={() => setNaming(null)}>ยกเลิก</button>}
@@ -87,7 +101,7 @@ export function Record({ store, hidden }: { store: Store | null; hidden: boolean
               onClick={() => save((b) => kind === 'in' ? { ...b, kind: 'income', cat: c.id } : { ...b, kind: 'expense', cat: c.id, via: draft.via })}><span>{c.name}</span></button>)}
             <button type="button" class="tile new" onClick={() => { setNaming(''); setMsg(null); }}><Icon name="add" size={20} color={C.sec} />หมวดใหม่</button></div>}
     </section>
-    <Keypad press={(k) => { setDraft((d) => ({ ...d, amt: pressKey(d.amt, k) })); setMsg(null); }} />
+    <Keypad last={!!slip} press={(k) => { setDraft((d) => ({ ...d, amt: pressKey(d.amt, k) })); setMsg(null); }} />
   </div>;
 }
 

@@ -38,7 +38,7 @@ function App() {
   };
   return <div class={'screen' + (nav ? ' with-nav' : '')}>
     <div class="edge" />
-    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
+    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} form={setForm} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
       {tab === 'plan' && store && <PlanPage store={store} form={setForm} />}{tab === 'summary' && store && <SummaryPage store={store} settings={() => setTab('settings')} />}
       {tab === 'settings' && store && <SettingsPage store={store} form={setForm} back={() => setTab('summary')} />}</div>
     {nav && <nav class="nav">{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>}
@@ -56,5 +56,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched) location.reload(); });
   void navigator.serviceWorker.register('./sw.js').catch(console.error);
 }
+// ตัวอ่านสลิปราว 8 MB โหลดเก็บไว้ครั้งเดียวหลังแอปพร้อมใช้
+if (import.meta.env.PROD) setTimeout(() => { void import('./slip/read').then((m) => m.keepReader()).catch(() => {}); }, 4000);
 // แป้นพิมพ์ของ iPhone เลื่อนหน้าขึ้น ปิดแล้วให้กลับที่เดิม
 addEventListener('focusout', () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); }, 50));

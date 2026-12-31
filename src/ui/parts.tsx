@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Receipt, Store } from '../data/store';
 import { addDays, dayOf, type Day, type Moment } from '../engine/dates';
-import { RuleError } from '../engine/types';
+import { RuleError, type Entry, type State } from '../engine/types';
 import glyphs from './glyphs.json';
 
 const SHADE: Record<string, string> = { '#EAF0EF': '#B8C5C2', '#22C4B5': '#178A80', '#8FA09C': '#4E5C59', '#D6AE62': '#8F7543', '#B8C5C2': '#7A8985', '#33413E': '#25302D' };
@@ -36,10 +36,12 @@ export function pressKey(a: string, k: string): string {
 }
 export const typed = (satang: number): string => String(Math.floor(satang / 100)) + (satang % 100 ? '.' + String(satang % 100).padStart(2, '0') : '');
 
+/** 1234.5 → 1,234.5 คงจุดที่เพิ่งพิมพ์ไว้ */
+export const grouped = (text: string): string => { const [whole, dec] = text.split('.') as [string, string | undefined]; return Number(whole).toLocaleString('en-US') + (dec === undefined ? '' : '.' + dec); };
+
 const SIZES = [132, 132, 132, 132, 132, 124, 108, 90, 82, 74, 66, 60, 56];
 export function Amount({ text, tight, unit = 'บาท', head, children }: { text: string; tight?: boolean; unit?: string; head?: ComponentChildren; children?: ComponentChildren }) {
-  const [whole, dec] = text.split('.') as [string, string | undefined];
-  const shown = Number(whole).toLocaleString('en-US') + (dec === undefined ? '' : '.' + dec);
+  const shown = grouped(text);
   const size = Math.min(SIZES[Math.min(shown.length, 12)]!, tight ? 96 : 132);
   return <div class={'band amount' + (head ? ' headed' : '')}>
     {head}
@@ -58,6 +60,8 @@ export function Keypad({ press, last }: { press: (k: string) => void; last?: boo
 
 /** ช่องหมวดสูงสองแถว ถ้ามากกว่านั้นเป็นสามแถว และเผยแถวที่สี่ให้รู้ว่าเลื่อนได้ */
 export const tilesHeight = (count: number): string => (count <= 8 ? '132px' : count <= 12 ? '202px' : '224px');
+
+export const nameOf = (s: State, e: Entry) => e.kind === 'income' || e.kind === 'expense' ? s.cats.get(e.cat)!.name : e.kind === 'bill' ? s.plans.get(e.plan)!.name : e.kind === 'cardpay' ? 'ชำระบัตร' : 'โอนออม';
 
 // ---- วันเวลา ----
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];

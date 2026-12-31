@@ -196,11 +196,12 @@ function changeCycleDay(s: State, day: number, now: Moment): Change[] {
 }
 
 /** สลิปซ้ำ: เลขอ้างอิงตรงกัน = ซ้ำแน่ ไม่มีเลขให้เทียบแต่ยอดเท่ากันและเวลาห่างไม่เกิน 10 นาที = ให้ผู้ใช้ดู */
+const exact = (ref?: string) => !!ref && !ref.startsWith('text:'); // text: = อ่านจากตัวหนังสือ อาจเพี้ยน ไม่ใช้ยืนยันว่าคนละใบ
 export function findDuplicate(s: State, slip: { ref?: string; amount: Satang; at: Moment }): { sure: boolean; entry: Entry } | null {
   let near: Entry | null = null;
   for (const e of s.entries.values()) {
     if (slip.ref && e.ref === slip.ref) return { sure: true, entry: e };
-    if (!(slip.ref && e.ref) && e.amount === slip.amount && isDay(dayOf(slip.at)) && minutesBetween(e.at, slip.at) <= 10) near ??= e;
+    if (!(exact(slip.ref) && exact(e.ref)) && e.amount === slip.amount && isDay(dayOf(slip.at)) && minutesBetween(e.at, slip.at) <= 10) near ??= e;
   }
   return near && { sure: false, entry: near };
 }

@@ -3,12 +3,11 @@ import type { Receipt, Store } from '../data/store';
 import { addDays, cycleOf, cycleStarts, dayOf } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
 import { cycleReport, isSpending } from '../engine/summary';
-import type { Entry, EntryInput, State } from '../engine/types';
-import { Amount, C, Chip, dayName, dayText, errorText, Icon, Keypad, Message, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, WhenTool } from './parts';
+import type { Entry, EntryInput } from '../engine/types';
+import { Amount, C, Chip, dayName, dayText, errorText, Icon, Keypad, Message, nameOf, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, WhenTool } from './parts';
 
 type Msg = { text: string; receipt?: Receipt } | null;
 
-const nameOf = (s: State, e: Entry) => e.kind === 'income' || e.kind === 'expense' ? s.cats.get(e.cat)!.name : e.kind === 'bill' ? s.plans.get(e.plan)!.name : e.kind === 'cardpay' ? 'ชำระบัตร' : 'โอนออม';
 const keyOf = (e: Entry) => (e.kind === 'expense' ? 'cat:' + e.cat : e.kind === 'bill' ? 'bill:' + e.plan : '');
 
 export function History({ store, editing, setEditing }: { store: Store; editing: string | null; setEditing: (id: string | null) => void }) {

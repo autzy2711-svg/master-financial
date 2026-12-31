@@ -157,3 +157,18 @@ svg { flex: none; display: block; }
 .preview { flex: none; padding: 6px 16px; } .preview > div { height: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 16px; } .preview b { font-weight: 600; }
 .hint { margin: 0; padding: 0 4px; font-size: 15px; line-height: 1.5; }
 .btn.wide { flex: none; height: 52px; font-size: 17px; }
+
+/* สลิป */
+.tool.only { flex: 0 0 50px; padding: 0; }
+.tool input[type=file] { font-size: 0; cursor: pointer; }
+.slipping .chip { padding: 0 14px; } .slipping .square { width: 38px; margin-left: -6px; }
+.slip-band { flex: 1; min-height: 0; padding: 12px 14px 12px 12px; display: flex; gap: 14px; }
+.thumb { flex: none; width: 36%; min-height: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; } .thumb img { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: top; } .thumb small { font-size: 14px; color: var(--sec); }
+.slip-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
+.slip-note { font-size: 15px; line-height: 1.35; text-align: right; min-height: 20px; }
+.slip-amount { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; font-size: 17px; } .slip-amount .num { line-height: 1; letter-spacing: -.01em; }
+.slip-side .chip { padding: 0 14px; }
+.clash { flex: none; height: 132px; padding: 10px 12px 12px 14px; border: 1px solid var(--amber); border-radius: 16px; background: rgba(214, 174, 98, .07); display: flex; flex-direction: column; justify-content: space-between; }
+.clash b { display: block; font-size: 17px; font-weight: 600; } .clash small { font-size: 15px; color: var(--sec); } .clash .num { font-size: 26px; } .clash .btn { height: 48px; font-size: 17px; }
+.zoom .sec { font-size: 15px; color: var(--sec); }
+.zoom-image { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; justify-content: center; align-items: flex-start; } .zoom-image img { width: 100%; height: auto; touch-action: pan-x pan-y pinch-zoom; }
