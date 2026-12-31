@@ -80,7 +80,7 @@ svg { flex: none; display: block; }
 
 .with-nav { padding-bottom: var(--nav); }
 .nav { position: fixed; z-index: 10; bottom: 0; left: 0; right: 0; max-width: 480px; margin: 0 auto; height: var(--nav); display: flex; padding: 0 8px; background-color: var(--page); border-top: 1px solid rgba(234, 240, 239, .09); }
-.nav button { flex: 1; height: 100%; padding: 2px 0 max(calc(var(--bottom) - 14px), 6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 14px; font-weight: 600; color: var(--muted); border: 1px solid transparent; border-bottom: 0; }
+.nav button { flex: 1; height: 100%; padding: max(calc(var(--bottom) - 24px), 4px) 0 max(calc(var(--bottom) - 20px), 6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 14px; font-weight: 600; color: var(--muted); border: 1px solid transparent; border-bottom: 0; }
 .nav button[aria-current=page] { color: var(--text); border-color: var(--line); border-radius: 14px 14px 0 0; background: linear-gradient(135deg, rgba(234, 240, 239, .10), rgba(234, 240, 239, .02) 45%); }
 
 .square { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
