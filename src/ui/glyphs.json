@@ -266,5 +266,44 @@
   "..H.......M..",
   "...MMMMMMM...",
   "............."
+ ],
+ "ring": [
+  "...HHHH...",
+  ".HH....HH.",
+  ".H......H.",
+  "H........H",
+  "H........H",
+  "H........H",
+  "H........H",
+  ".H......H.",
+  ".HH....HH.",
+  "...HHHH..."
+ ],
+ "disc": [
+  "...HHHH...",
+  ".HHHHHHHH.",
+  ".HHHHHHHH.",
+  "HHHHHHHHHH",
+  "HHHHHHHHHH",
+  "HHHHHHHHHH",
+  "HHHHHHHHHH",
+  ".HHHHHHHH.",
+  ".HHHHHHHH.",
+  "...HHHH..."
+ ],
+ "gear": [
+  ".....HHH.....",
+  "..H..HHH..H..",
+  ".HHHHHHHHHHH.",
+  "..HHHHHHHHH..",
+  "..HHH...HHH..",
+  "HHHH.....HHHH",
+  "HHHH.....HHHH",
+  "HHHH.....HHHH",
+  "..HHH...HHH..",
+  "..HHHHHHHHH..",
+  ".HHHHHHHHHHH.",
+  "..H..HHH..H..",
+  ".....HHH....."
  ]
 }

@@ -34,14 +34,14 @@ function App() {
 
   const item = (id: typeof tab, name: string, icon: 'add' | 'checklist' | 'target' | 'assessment') => {
     const on = tab === id || (id === 'summary' && tab === 'settings'); // ตั้งค่าอยู่ใต้หน้าสรุป
-    return <button type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(id)}><Icon name={icon} size={26} color={on ? C.teal : C.muted} />{name}</button>;
+    return <button type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(id)}><Icon name={icon} size={24} color={on ? C.teal : C.muted} />{name}</button>;
   };
   return <div class={'screen' + (nav ? ' with-nav' : '')}>
     <div class="edge" />
     <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} form={setForm} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
-      {tab === 'plan' && store && <PlanPage store={store} form={setForm} />}{tab === 'summary' && store && <SummaryPage store={store} settings={() => setTab('settings')} />}
+      {tab === 'plan' && store && <PlanPage store={store} form={setForm} />}{tab === 'summary' && store && <SummaryPage store={store} go={setTab} />}
       {tab === 'settings' && store && <SettingsPage store={store} form={setForm} back={() => setTab('summary')} />}</div>
-    {nav && <nav class="nav">{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>}
+    {nav && <nav class={'nav' + (tab === 'record' ? ' over-keys' : '')}>{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>}
   </div>;
 }
 

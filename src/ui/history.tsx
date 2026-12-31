@@ -4,7 +4,7 @@ import { addDays, cycleOf, cycleStarts, dayOf } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
 import { cycleReport, isSpending } from '../engine/summary';
 import type { Entry, EntryInput } from '../engine/types';
-import { Amount, C, Chip, dayName, dayText, errorText, Icon, Keypad, Message, nameOf, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, WhenTool } from './parts';
+import { Amount, C, dayName, dayText, errorText, fitNum, FormHead, Heading, Icon, Keypad, Message, momentText, nameOf, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, Vias, WhenTool } from './parts';
 
 type Msg = { text: string; receipt?: Receipt } | null;
 
@@ -14,6 +14,7 @@ export function History({ store, editing, setEditing }: { store: Store; editing:
   useLive(store);
   const [back, setBack] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const s = store.state, today = dayOf(store.now);
 
@@ -27,30 +28,40 @@ export function History({ store, editing, setEditing }: { store: Store; editing:
   const filter = r.byCategory.some((c) => c.key === picked) ? picked : null;
   const days = new Map<string, Entry[]>();
   for (const e of r.entries) if (!filter || keyOf(e) === filter) { const d = dayOf(e.at), l = days.get(d); if (l) l.push(e); else days.set(d, [e]); }
-  const go = (n: number) => { setBack(n); setPicked(null); setMsg(null); };
+  const go = (n: number) => { setBack(n); setPicked(null); setAll(false); setMsg(null); };
 
   async function undo() {
     if (!msg?.receipt) return;
     try { await store.undo(msg.receipt); setMsg(null); } catch (e) { setMsg({ text: errorText(e) }); }
   }
 
+  const cats = all || r.byCategory.length <= 6 ? r.byCategory : r.byCategory.slice(0, 5), more = r.byCategory.length - cats.length;
+  const spent = formatBaht(r.spent);
+  const choose = (key: string | null) => { setPicked(key); setMsg(null); };
+
   return <div class="screen">
-    <main class="main" style={{ paddingBottom: 0 }}>
-      <div class="row rounds">
-        <button type="button" class="square" aria-label="รอบก่อนหน้า" disabled={at === 0} onClick={() => go(now - at + 1)}><span class="flip"><Icon name="chevron" size={26} /></span></button>
-        <div><h1>{dayText(start)} – {dayText(end)}</h1><span class="muted">{at === now ? 'รอบนี้' : at === now - 1 ? 'รอบก่อน' : `ย้อนหลัง ${now - at} รอบ`}</span></div>
-        <button type="button" class="square" aria-label="รอบถัดไป" disabled={at === now} onClick={() => go(now - at - 1)}><Icon name="chevron" size={26} /></button>
-      </div>
-      <section class="band facts">{([['ใช้ไป', r.spent], ['รับ', r.income], ['ออม', r.saved]] as const).map(([t, v]) => <div key={t}><div class="muted">{t}</div><div class="num">{formatBaht(v)}</div></div>)}</section>
-      {r.byCategory.length > 0 && <div class="filters"><Chip on={!filter} tap={() => { setPicked(null); setMsg(null); }}>ทั้งหมด</Chip>
-        {r.byCategory.map((c) => <Chip key={c.key} on={filter === c.key} tap={() => { setPicked(filter === c.key ? null : c.key); setMsg(null); }}>{c.name}<span class="num">{formatBaht(c.amount)}</span></Chip>)}</div>}
-      {r.entries.length === 0 ? <div class="empty"><Icon name="checklist" size={78} color={C.faint} />ยังไม่มีรายการในรอบนี้</div>
-        : <div class="list">{[...days].map(([d, l]) => <section class="band day" key={d}>
-          <h2><span>{[dayName(d, today), dayText(d)].filter(Boolean).join('  ')}</span><span class="num">ใช้ {formatBaht(l.reduce((a, e) => a + (isSpending(e) ? e.amount : 0), 0))}</span></h2>
-          {l.map((e) => <button type="button" class="entry" key={e.id} onClick={() => { setMsg(null); setEditing(e.id); }}>
-            <b>{nameOf(s, e)}</b><span class="meta">{[e.at.slice(11), 'via' in e && e.via === 'card' ? 'บัตร' : '', e.note].filter(Boolean).join(' · ')}</span>
-            <span class="num">{e.kind === 'income' ? '+' : ''}{formatBaht(e.amount)}</span><Icon name="chevron" size={18} color={C.muted} /></button>)}
-        </section>)}</div>}
+    <div class="top rounds">
+      <button type="button" class="square" aria-label="รอบก่อนหน้า" disabled={at === 0} onClick={() => go(now - at + 1)}><span class="flip"><Icon name="chevron" size={22} color={C.sec} /></span></button>
+      <h1>{dayText(start)} – {dayText(end)}</h1>
+      <button type="button" class="square" aria-label="รอบถัดไป" disabled={at === now} onClick={() => go(now - at - 1)}><Icon name="chevron" size={22} color={C.sec} /></button>
+    </div>
+    <main class="scroll" key={start}>
+      <section class="band card total">
+        <Heading text={at === now ? 'รายจ่ายรอบนี้' : at === now - 1 ? 'รายจ่ายรอบก่อน' : `รายจ่ายย้อนหลัง ${now - at} รอบ`} />
+        <div class="num big" style={{ fontSize: fitNum(spent, 100, 700) }}>{spent}</div>
+        {cats.length > 0 && <div class="cells">{cats.map((c) => <button type="button" key={c.key} class={'cell' + (filter && filter !== c.key ? ' dim' : '')} aria-pressed={filter === c.key} onClick={() => choose(filter === c.key ? null : c.key)}>
+          <small>{c.name}</small><span class="num" style={{ fontSize: `${Math.min(24, Math.floor(180 / formatBaht(c.amount).length))}px` }}>{formatBaht(c.amount)}</span></button>)}
+          {more > 0 && <button type="button" class="cell more" onClick={() => setAll(true)}>อีก {more} หมวด</button>}</div>}
+        <div class="flows"><span>รับ<span class="num gold">{formatBaht(r.income)}</span></span><span>ออม<span class="num gold">{formatBaht(r.saved)}</span></span></div>
+      </section>
+      {filter && <div class="only"><span>เฉพาะ{r.byCategory.find((c) => c.key === filter)!.name}</span><button type="button" onClick={() => choose(null)}>ดูทั้งหมด</button></div>}
+      {r.entries.length === 0 && <div class="empty">ยังไม่มีรายการในรอบนี้</div>}
+      {days.size > 0 && <div class="dates">{[...days].map(([d, l]) => { const used = l.reduce((a, e) => a + (isSpending(e) ? e.amount : 0), 0); return <section class="day" key={d}>
+        <h2><span>{[dayName(d, today), dayText(d)].filter(Boolean).join(' ')}</span>{used > 0 && <span class="num">{formatBaht(used)}</span>}</h2>
+        {l.map((e) => <button type="button" class="entry" key={e.id} onClick={() => { setMsg(null); setEditing(e.id); }}>
+          <b>{nameOf(s, e)}</b><span class="meta">{[e.at.slice(11), 'via' in e && e.via === 'card' ? 'บัตร' : '', e.note].filter(Boolean).join(' · ')}</span>
+          <span class={'num' + (e.kind === 'income' || e.kind === 'save' ? ' gold' : '')}>{e.kind === 'income' ? '+' : ''}{formatBaht(e.amount)}</span></button>)}
+      </section>; })}</div>}
     </main>
     {msg && <div class="toast"><Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} /></div>}
   </div>;
@@ -91,15 +102,16 @@ function Edit({ store, entry: e, close }: { store: Store; entry: Entry; close: (
 
   return <div class="screen">
     <section class="main">
-      <div class="row head"><button type="button" class="square" aria-label="กลับ" onClick={() => close()}><Icon name="arrow" size={26} /></button><h1 class="grow">{options.length ? 'แก้ไขรายการ' : nameOf(s, e)}</h1>
-        <button type="button" class="btn" disabled={busy} onClick={() => act({ do: 'removeEntry', id: e.id }, `ลบ ${nameOf(s, e)} ${formatBaht(e.amount)} แล้ว`)}><Icon name="trash" size={20} />ลบ</button>
-        <button type="button" class="btn main-action" disabled={!changed || busy} onClick={save}><Icon name="tick" size={20} color={C.ink} />บันทึก</button></div>
-      <Amount text={d.amt} tight={options.length > 8}>{'via' in e && <div class="row"><span class="grow muted" style={{ fontSize: '15px' }}>จ่ายด้วย</span>
-        <Chip on={d.via === 'bank'} tap={() => change({ via: 'bank' })}>ธนาคาร</Chip><Chip on={d.via === 'card'} tap={() => change({ via: 'card' })}>บัตร</Chip></div>}</Amount>
-      <div class="slot">{warn ? <Message text={warn} warn /> : noting ? <NoteField note={d.note} set={(note) => change({ note })} close={() => setNoting(false)} />
-        : <><WhenTool value={d.at} manual={d.at !== e.at} store={store} set={(at) => change({ at: at ?? e.at })} /><NoteTool note={d.note} open={() => setNoting(true)} /></>}</div>
+      <FormHead title={options.length ? 'แก้ไขรายการ' : nameOf(s, e)} close={() => close()} ok={changed && !busy} save={save}
+        remove={{ label: 'ลบรายการนี้', act: () => void act({ do: 'removeEntry', id: e.id }, `ลบ ${nameOf(s, e)} ${formatBaht(e.amount)} แล้ว`) }} />
+      <section class="band card">
+        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'ชำระบัตร' : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
+        <Amount text={d.amt} gold={e.kind === 'income' || e.kind === 'save'} />
+        <div class="foot">{warn ? <Message text={warn} warn /> : noting ? <NoteField note={d.note} set={(note) => change({ note })} close={() => setNoting(false)} />
+          : <>{'via' in e && <Vias via={d.via} set={(via) => change({ via })} />}<span class="grow" /><WhenTool value={d.at} manual={d.at !== e.at} store={store} set={(at) => change({ at: at ?? e.at })} /><NoteTool note={d.note} open={() => setNoting(true)} /></>}</div>
+      </section>
       {options.length > 0 && <div class="tiles" style={{ height: tilesHeight(options.length) }}>{options.sort((a, b) => a.seq - b.seq).map((o) =>
-        <button type="button" key={o.id} class={'tile pick' + (o.name.length > 8 ? ' small' : '')} aria-pressed={d.choice === o.id} ref={o.id === choice ? showOnce : undefined} onClick={() => change({ choice: o.id })}><span>{o.name}</span></button>)}</div>}
+        <button type="button" key={o.id} class={'tile' + (o.name.length > 8 ? ' small' : '')} aria-pressed={d.choice === o.id} ref={o.id === choice ? showOnce : undefined} onClick={() => change({ choice: o.id })}><span>{o.name}</span></button>)}</div>}
     </section>
     <Keypad last press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
   </div>;

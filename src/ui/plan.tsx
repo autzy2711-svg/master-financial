@@ -1,21 +1,21 @@
 import { useState } from 'preact/hooks';
 import type { Store } from '../data/store';
 import { formatBaht, parseBaht, percentOf } from '../engine/money';
-import { summarize, type BillLine, type PlanLine } from '../engine/summary';
-import { Amount, Bar, C, Chip, dayText, focusOnce, Icon, Keypad, Message, newId, pressKey, typed, useForm, useLive, useRun } from './parts';
+import { cycleReport, summarize, type BillLine, type PlanLine } from '../engine/summary';
+import { Amount, Bar, C, Chip, dayText, fitNum, focusOnce, FormHead, Heading, Icon, Keypad, Message, newId, pressKey, typed, useForm, useLive, useRun } from './parts';
 
 type Kind = 'bill' | 'goal';
 type Line = PlanLine & Partial<Pick<BillLine, 'held' | 'carried' | 'closed'>>;
-const WORD = { bill: 'รายจ่ายประจำ', goal: 'เป้าออม' } as const;
+const WORD = { bill: 'รายจ่ายรายเดือน', goal: 'เป้าออม' } as const;
 
 const percent = (v: number) => v / 100 + '% ของรายได้';
-/** บอกว่าทำไมยอดที่กันเป็นเท่านี้ เริ่มจากเรื่องที่สำคัญกว่า */
-function billNote(b: BillLine): string {
-  if (b.closed) return 'ปิดแล้วรอบนี้';
-  if (b.carried) return `รวมค้างรอบก่อน ${formatBaht(b.carried)}`;
+/** สั้นที่สุดที่บอกว่ารายการนี้อยู่ตรงไหน เริ่มจากเรื่องที่สำคัญกว่า */
+function billNote(b: BillLine, paid: number): string {
+  if (b.closed) return 'ปิดแล้ว';
+  if (b.carried) return `ค้างรอบก่อน ${formatBaht(b.carried)}`;
   if (b.waiting) return percent(b.value);
-  if (!b.held) return 'จ่ายครบแล้ว';
-  return b.held < b.amount ? `เหลือจาก ${formatBaht(b.amount)}` : b.pct ? percent(b.value) : 'ยังไม่จ่าย';
+  if (!b.held) return 'จ่ายแล้ว';
+  return paid ? `เหลือ ${formatBaht(b.held)}` : b.pct ? percent(b.value) : '';
 }
 
 export function PlanPage({ store, form }: { store: Store; form: (open: boolean) => void }) {
@@ -29,24 +29,32 @@ export function PlanPage({ store, form }: { store: Store; form: (open: boolean) 
     return <PlanForm kind={edit.kind} line={line} income={s.income} form={form} run={run} close={() => setEdit(null)} />;
   }
   const open = (kind: Kind, id: string | null) => () => { clear(); setEdit({ kind, id }); };
-  const head = (kind: Kind, total: number) => <div class="group"><h2 class="grow">{WORD[kind]}</h2><span class="num">{formatBaht(total)}</span>
-    <button type="button" class="square plus" aria-label={'เพิ่ม' + WORD[kind]} onClick={open(kind, null)}><Icon name="add" size={22} color={C.teal} /></button></div>;
-  const row = (kind: Kind, l: PlanLine, note: string, v: number, off: boolean) => <button type="button" class="entry tall" key={l.id} onClick={open(kind, l.id)}>
-    <b>{l.name}</b><span class="meta">{note}</span><span class={'num' + (off ? ' muted' : '')}>{l.waiting && !v ? 'รอรายได้' : formatBaht(v)}</span><Icon name="chevron" size={18} color={C.muted} /></button>;
+  // ยอดของแต่ละแถว = ที่จ่ายไปแล้วในรอบนี้ + ที่ยังกันไว้ ผลรวมจึงเท่ากับยอดใหญ่เสมอ
+  const paidOf = new Map(cycleReport(store.state, s.cycle.start, s.cycle.end).byCategory.map((c) => [c.key, c.amount]));
+  const bills = s.bills.map((b) => ({ b, paid: paidOf.get('bill:' + b.id) ?? 0 }));
+  const paid = bills.reduce((a, x) => a + x.paid, 0), need = formatBaht(paid + s.billsHeld);
   const full = s.goal > 0 && s.missing === 0;
 
   return <div class="screen">
-    <main class="main" style={{ paddingBottom: 0 }}>
-      <div class="row title"><h1 class="grow">วางแผน</h1><span class="muted">รอบ {dayText(s.cycle.start)} – {dayText(s.cycle.end)}</span></div>
-      <div class="list">
-        <section class="band day">{head('bill', s.billsHeld)}
-          {s.bills.map((b) => row('bill', b, billNote(b), b.held, !b.held))}
-          {!s.bills.length && <div class="none">ยังไม่มีรายจ่ายประจำ</div>}</section>
-        <section class="band day">{head('goal', s.goal)}
-          {s.goal > 0 && <div class="saving"><Bar part={s.saved} of={s.goal} gold={full} /><div class="ends"><span>ออมแล้ว {formatBaht(s.saved)}</span><span class={full ? 'gold' : ''}>{full ? 'ครบเป้าแล้ว' : `ยังขาด ${formatBaht(s.missing)}`}</span></div></div>}
-          {s.goals.map((g) => row('goal', g, g.pct ? percent(g.value) : 'ต่อรอบ', g.amount, g.waiting))}
-          {!s.goals.length && <div class="none">ยังไม่มีเป้าออม</div>}</section>
-      </div>
+    <div class="top"><h1>วางแผน</h1><span class="muted">{dayText(s.cycle.start)} – {dayText(s.cycle.end)}</span></div>
+    <main class="scroll">
+      <section class="band card total">
+        <Heading text={WORD.bill} />
+        <div class="num big" style={{ fontSize: fitNum(need, 100, 700) }}>{need}</div>
+        <div>
+          {paid > 0 && <div class="flows"><span>จ่ายแล้ว {formatBaht(paid)}</span><b>{s.billsHeld ? 'เหลือ ' + formatBaht(s.billsHeld) : 'จ่ายครบแล้ว'}</b></div>}
+          <div class="bills">{bills.map(({ b, paid }) => { const done = !b.held && !b.waiting; return <button type="button" class={'entry' + (done ? ' done' : '')} key={b.id} onClick={open('bill', b.id)}>
+            <Icon name={done ? 'disc' : 'ring'} size={20} color={C.muted} /><b>{b.name}</b><span class="meta">{billNote(b, paid)}</span><span class="num">{b.waiting && !b.held && !paid ? 'รอรายได้' : formatBaht(b.held + paid)}</span></button>; })}
+            {!bills.length && <div class="none">ยังไม่มีรายจ่ายรายเดือน</div>}</div>
+          <button type="button" class="more-row" onClick={open('bill', null)}><Icon name="add" size={20} color={C.teal} />เพิ่มรายจ่ายรายเดือน</button>
+        </div>
+      </section>
+      {s.goals.length > 0 && <section class="goals">
+        <h2><span class="grow">เป้าออม</span><span class="num">{formatBaht(s.goal)}</span></h2>
+        {s.goal > 0 && <div class="saving"><Bar part={s.saved} of={s.goal} tone="gold" /><span>ออมแล้ว <b class="gold">{formatBaht(s.saved)}</b>  {full ? 'ครบเป้าแล้ว' : `ขาดอีก ${formatBaht(s.missing)}`}</span></div>}
+        {s.goals.map((g) => <button type="button" class="entry" key={g.id} onClick={open('goal', g.id)}><b>{g.name}</b><span class="meta">{g.pct ? percent(g.value) : ''}</span><span class="num">{g.waiting ? 'รอรายได้' : formatBaht(g.amount)}</span></button>)}
+      </section>}
+      <button type="button" class={'ghost' + (s.goals.length ? ' next' : '')} onClick={open('goal', null)}><Icon name="add" size={20} color={C.muted} />{s.goals.length ? 'เพิ่มเป้าออม' : 'ตั้งเป้าออม'}</button>
     </main>
     {toast}
   </div>;
@@ -63,20 +71,19 @@ function PlanForm({ kind, line, income, form, run, close }: { kind: Kind; line: 
   const ok = !!name && value > 0 && !over && (!line || name !== line.name || value !== line.value || d.pct !== line.pct);
   const act = async (cmd: Parameters<typeof run>[0], text: string) => { const bad = await run(cmd, text); if (bad) setWarn(bad); else close(); };
   const save = () => { if (ok) void (line ? act({ do: 'editPlan', id, name, pct: d.pct, value }, `แก้ ${name} แล้ว`) : act({ do: 'addPlan', id, kind, name, pct: d.pct, value }, `เพิ่ม ${name} แล้ว`)); };
-  const note = over ? 'เกิน 100% ไม่ได้' : !d.pct ? (kind === 'bill' ? 'กันเงินไว้ทุกรอบ' : 'เป้าทุกรอบ') : !income ? 'รอรายได้ของรอบนี้ก่อน' : `= ${formatBaht(percentOf(income, value))} จากรายได้ ${formatBaht(income)}`;
+  const note = over ? 'เกิน 100% ไม่ได้' : !d.pct ? 'ทุกรอบ' : !income ? 'รอรายได้ของรอบนี้' : `= ${formatBaht(percentOf(income, value))} บาท`;
 
   return <div class="screen">
     <section class="main">
-      <div class="row head"><button type="button" class="square" aria-label="กลับ" onClick={close}><Icon name="arrow" size={26} /></button><h1 class="grow">{line ? 'แก้ไข' : 'เพิ่ม'}<small>{WORD[kind]}</small></h1>
-        {line && <button type="button" class="btn" onClick={() => act({ do: 'removePlan', id }, `ลบ ${line.name} แล้ว`)}><Icon name="trash" size={20} />ลบ</button>}
-        <button type="button" class="btn main-action" disabled={!ok} onClick={save}><Icon name="tick" size={20} color={C.ink} />บันทึก</button></div>
-      <input class="field calm" aria-label="ชื่อ" placeholder={kind === 'bill' ? 'ชื่อ เช่น ค่าห้อง' : 'ชื่อ เช่น เงินฉุกเฉิน'} maxLength={30} enterkeyhint="done" autocomplete="off" value={d.name} ref={line ? undefined : focusOnce}
-        onInput={(e) => change({ name: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-      <Amount text={d.amt} unit={d.pct ? '%' : 'บาท'} head={<div class="row"><Chip on={!d.pct} tap={() => change({ pct: false })}>บาท</Chip><Chip on={d.pct} tap={() => change({ pct: true })}>% ของรายได้</Chip></div>}>
-        <div class={'note ' + (over ? 'amber' : 'muted')}>{note}</div></Amount>
-      {warn ? <div class="slot"><Message text={warn} warn /></div>
-        : line && kind === 'bill' && !line.closed && (!!line.held || line.pct) && <div class="band closing"><span class="grow">กันไว้รอบนี้ <span class="num">{formatBaht(line.held ?? 0)}</span></span>
-          <button type="button" class="btn" onClick={() => act({ do: 'closeBill', id }, `ปิดบิล ${line.name} แล้ว`)}>ปิดบิลรอบนี้</button></div>}
+      <FormHead title={(line ? 'แก้ไข' : 'เพิ่ม') + WORD[kind]} close={close} ok={ok} save={save} remove={line && { label: 'ลบแผนนี้', act: () => void act({ do: 'removePlan', id }, `ลบ ${line.name} แล้ว`) }} />
+      <section class="band card">
+        <input class="card-name" aria-label="ชื่อ" placeholder={kind === 'bill' ? 'ชื่อ เช่น ค่าห้อง' : 'ชื่อ เช่น เงินฉุกเฉิน'} maxLength={30} enterkeyhint="done" autocomplete="off" value={d.name} ref={line ? undefined : focusOnce}
+          onInput={(e) => change({ name: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        <Amount text={d.amt} unit={d.pct ? '%' : 'บาท'} />
+        <div class="foot">{warn ? <Message text={warn} warn /> : <><Chip on={!d.pct} tap={() => change({ pct: false })}>บาท</Chip><Chip on={d.pct} tap={() => change({ pct: true })}>% ของรายได้</Chip><span class={'grow note' + (over ? ' amber' : '')}>{note}</span></>}</div>
+      </section>
+      {line && kind === 'bill' && !line.closed && (!!line.held || line.pct) && <div class="closing"><span class="grow">เลิกกันเงิน {formatBaht(line.held ?? 0)} ของรอบนี้</span>
+        <button type="button" onClick={() => act({ do: 'closeBill', id }, `ปิด ${line.name} แล้ว`)}>ปิดบิล</button></div>}
     </section>
     <Keypad last press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
   </div>;

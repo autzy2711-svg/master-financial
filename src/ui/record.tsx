@@ -5,11 +5,15 @@ import { formatBaht, parseBaht } from '../engine/money';
 import { summarize } from '../engine/summary';
 import type { EntryInput, Via } from '../engine/types';
 import { Clash, duplicateOf, PickSlip, SlipBand, slipNote, SlipZoom, useSlip } from './slip';
-import { Amount, C, Chip, errorText, focusOnce, grouped, Icon, Keypad, Message, newId, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, WhenTool } from './parts';
+import { Amount, C, Chip, errorText, focusOnce, grouped, Heading, Icon, Keypad, Message, momentText, newId, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, Vias, WhenTool } from './parts';
 
 type Mode = 'pay' | 'in' | 'due';
 interface Draft { amt: string; mode: Mode; via: Via; at: Moment | null; note: string }
 const FRESH: Draft = { amt: '0', mode: 'pay', via: 'bank', at: null, note: '' };
+const HEADING: Record<Mode, string> = { pay: 'บันทึกรายจ่าย', in: 'บันทึกรายรับ', due: 'บันทึกบิล บัตร ออม' };
+/** ช่องหมวดชวนกด เริ่มครึ่งวินาทีหลังพิมพ์ตัวสุดท้าย สลับชื่อสองชุดเพื่อเริ่มนับใหม่ทุกครั้งที่พิมพ์ */
+const invite = (amt: string, amount: number) => (amount ? (amt.length % 2 ? ' invite-a' : ' invite-b') : '');
+const step = (i: number) => ({ '--i': Math.min(i, 11) });
 type Msg = { text: string; receipt?: Receipt; draft?: Draft } | null;
 
 export function Record({ store, hidden, form }: { store: Store | null; hidden: boolean; form: (open: boolean) => void }) {
@@ -71,56 +75,54 @@ export function Record({ store, hidden, form }: { store: Store | null; hidden: b
     catch (e) { setMsg({ text: errorText(e) }); }
   }
 
-  const count = cats.length + 1;
-  const tall = draft.mode !== 'due' && !open && count > 8;
-
   const hit = slip && state ? duplicateOf(state, slip, amount, draft.at ?? store!.now) : null;
-  const vias = <div class="row" style={{ visibility: draft.mode === 'in' ? 'hidden' : 'visible' }}>{!slip && <span class="grow muted" style={{ fontSize: '15px' }}>จ่ายด้วย</span>}
-    <Chip on={draft.via === 'bank'} tap={() => change({ via: 'bank' })}>ธนาคาร</Chip><Chip on={draft.via === 'card'} tap={() => change({ via: 'card' })}>บัตร</Chip></div>;
+  const wave = invite(draft.amt, amount);
 
   if (slip && zoom) return <SlipZoom slip={slip} close={() => setZoom(false)} />;
   return <div class="screen" hidden={hidden}>
     <section class="main">
       <div class={'row modes' + (slip ? ' slipping' : '')}>{slip && <button type="button" class="square" aria-label="ยกเลิกสลิป" onClick={leave}><Icon name="close" size={24} /></button>}{([['pay', 'จ่าย'], ['in', 'รับ'], ['due', 'บิล บัตร ออม']] as const).map(([id, t]) =>
         <Chip key={id} on={draft.mode === id} tap={() => { change({ mode: id }); setNaming(null); }}>{t}</Chip>)}</div>
-      {slip ? <SlipBand slip={slip} shown={grouped(draft.amt)} zero={!amount} note={slipNote(slip, amount, !!draft.at)} zoom={() => setZoom(true)}>{vias}</SlipBand>
-        : <Amount text={draft.amt} tight={tall}>{vias}</Amount>}
-      <div class="slot">
-        {msg ? <><Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} />{msg.receipt && <PickSlip small pick={start} />}</>
-          : noting ? <NoteField note={draft.note} set={(note) => setDraft((d) => ({ ...d, note }))} close={() => setNoting(false)} />
-            : store && <><WhenTool value={draft.at ?? store.now} manual={!!draft.at} store={store} set={(at) => change({ at })} /><NoteTool note={draft.note} open={() => setNoting(true)} />{!slip && <PickSlip pick={start} />}</>}
-      </div>
+      <section class="band card">
+        <Heading text={HEADING[draft.mode]} side={store && draft.at ? momentText(draft.at, dayOf(store.now)) : ''} />
+        {slip ? <SlipBand slip={slip} shown={grouped(draft.amt)} tone={!amount ? ' zero' : draft.mode === 'in' ? ' gold' : ''} note={slipNote(slip, amount, !!draft.at)} zoom={() => setZoom(true)} />
+          : <Amount text={draft.amt} gold={draft.mode === 'in'} />}
+        <div class="foot">
+          {msg ? <><Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} />{msg.receipt && <PickSlip pick={start} />}</>
+            : noting ? <NoteField note={draft.note} set={(note) => setDraft((d) => ({ ...d, note }))} close={() => setNoting(false)} />
+              : store && <>{draft.mode !== 'in' && <Vias via={draft.via} set={(via) => change({ via })} />}<span class="grow" />
+                <WhenTool value={draft.at ?? store.now} manual={!!draft.at} store={store} set={(at) => change({ at })} /><NoteTool note={draft.note} open={() => setNoting(true)} />{!slip && <PickSlip pick={start} />}</>}
+        </div>
+      </section>
       {!store ? <div class="tiles" /> : hit ? <Clash state={store.state} hit={hit} today={dayOf(store.now)} leave={leave} other={other} /> : open
-        ? <form style={{ flex: 'none', height: '132px', display: 'flex', flexDirection: 'column', gap: '8px' }} onSubmit={(e) => { e.preventDefault(); void makeCategory(); }}>
-          <input class="field" style={{ height: '62px' }} aria-label="ชื่อหมวด" placeholder={kind === 'in' ? 'ชื่อหมวด เช่น ค่าสอน' : 'ชื่อหมวด เช่น กาแฟ'} maxLength={30} enterkeyhint="done" autocomplete="off" value={name} ref={first ? undefined : focusOnce} onInput={(e) => setNaming(e.currentTarget.value)} />
-          <div class="row">{!first && <button type="button" class="btn" style={{ flex: 1, height: '62px' }} onClick={() => setNaming(null)}>ยกเลิก</button>}
-            <button type="submit" class="btn main-action" style={{ flex: 2, height: '62px' }} disabled={!name.trim() || taken}>{taken ? 'มีหมวดนี้แล้ว' : first ? 'สร้างหมวดแรก' : 'สร้างหมวด'}</button></div></form>
-        : draft.mode === 'due' ? <DueTiles store={store} via={draft.via} amount={amount} fill={(v) => change({ amt: typed(v) })} warn={(text) => setMsg({ text })} save={save} settled={!!msg?.receipt} />
-          : <div class="tiles" style={{ height: tilesHeight(count) }}>
-            {cats.map((c) => <button type="button" key={c.id} class={'tile' + (c.name.length > 8 ? ' small' : '') + (amount ? '' : ' dim')}
+        ? <form class="naming" onSubmit={(e) => { e.preventDefault(); void makeCategory(); }}>
+          <input class="field" aria-label="ชื่อหมวด" placeholder={kind === 'in' ? 'ชื่อหมวด เช่น ค่าสอน' : 'ชื่อหมวด เช่น กาแฟ'} maxLength={30} enterkeyhint="done" autocomplete="off" value={name} ref={first ? undefined : focusOnce} onInput={(e) => setNaming(e.currentTarget.value)} />
+          <div class="row">{!first && <button type="button" class="btn quiet" onClick={() => setNaming(null)}>ยกเลิก</button>}
+            <button type="submit" class="btn go" disabled={!name.trim() || taken}>{taken ? 'มีหมวดนี้แล้ว' : first ? 'สร้างหมวดแรก' : 'สร้างหมวด'}</button></div></form>
+        : draft.mode === 'due' ? <DueTiles store={store} via={draft.via} amount={amount} wave={wave} fill={(v) => change({ amt: typed(v) })} warn={(text) => setMsg({ text })} save={save} settled={!!msg?.receipt} />
+          : <div class="tiles" style={{ height: tilesHeight(cats.length + 1) }}>
+            {cats.map((c, i) => <button type="button" key={c.id} style={step(i)} class={'tile' + (c.name.length > 8 ? ' small' : '') + (amount ? ' live' + wave : '')}
               onClick={() => save((b) => kind === 'in' ? { ...b, kind: 'income', cat: c.id } : { ...b, kind: 'expense', cat: c.id, via: draft.via })}><span>{c.name}</span></button>)}
-            <button type="button" class="tile new" onClick={() => { setNaming(''); setMsg(null); }}><Icon name="add" size={20} color={C.sec} />หมวดใหม่</button></div>}
+            <button type="button" class="tile new" aria-label="หมวดใหม่" onClick={() => { setNaming(''); setMsg(null); }}><Icon name="add" size={22} color={C.muted} /></button></div>}
     </section>
     <Keypad last={!!slip} press={(k) => { setDraft((d) => ({ ...d, amt: pressKey(d.amt, k) })); setMsg(null); }} />
   </div>;
 }
 
 /** บิลที่กันไว้ ชำระบัตร และโอนออม แตะตอนยังไม่พิมพ์ยอด = เติมยอดที่เหลือให้ตรวจก่อน */
-function DueTiles({ store, via, amount, fill, warn, save, settled }: { store: Store; via: Via; amount: number; settled: boolean; fill: (v: number) => void; warn: (t: string) => void; save: (m: (b: { id: string; at: Moment; amount: number; note?: string }) => EntryInput) => void }) {
+function DueTiles({ store, via, amount, wave, fill, warn, save, settled }: { store: Store; via: Via; amount: number; wave: string; settled: boolean; fill: (v: number) => void; warn: (t: string) => void; save: (m: (b: { id: string; at: Moment; amount: number; note?: string }) => EntryInput) => void }) {
   const s = summarize(store.state, store.now);
   const tap = (left: number, none: string, make: Parameters<typeof save>[0]) => () => {
     if (amount) return save(make);
     if (settled) return;
     if (left) fill(left); else warn(none);
   };
-  // ยอดยาวตัดคำนำหน้าออก ให้ตัวเลขอยู่บรรทัดเดียวครบทุกหลัก
-  const sub = (word: string, v: number) => (formatBaht(v).length > 7 ? '' : word + ' ') + formatBaht(v);
   const bankOnly = (what: string, go: () => void) => () => (via === 'card' ? warn(`${what}ได้จากธนาคารเท่านั้น`) : go());
   const tiles = [
-    ...s.bills.map((b) => ({ id: b.id, name: b.name, sub: b.waiting && !b.held ? 'รอรายได้' : sub('เหลือ', b.held), dim: !b.held, go: tap(b.held, 'บิลนี้ไม่มียอดค้าง พิมพ์ยอดเองได้', (e) => ({ ...e, kind: 'bill', plan: b.id, via })) })),
-    { id: 'card', name: 'ชำระบัตร', sub: sub('เหลือ', s.cardDebt), dim: !s.cardDebt, go: bankOnly('ชำระบัตร', () => { if (amount > s.cardDebt) return warn(s.cardDebt ? `เกินยอดบัตรที่ค้าง ${formatBaht(s.cardDebt)} บาท` : 'ไม่มียอดบัตรค้าง'); tap(s.cardDebt, 'ไม่มียอดบัตรค้าง', (e) => ({ ...e, kind: 'cardpay' }))(); }) },
-    { id: 'save', name: 'โอนออม', sub: s.goal ? sub('ขาด', s.missing) : '', dim: !s.missing, go: bankOnly('โอนออม', tap(s.missing, 'พิมพ์ยอดที่โอนออมก่อน', (e) => ({ ...e, kind: 'save' }))) },
+    ...s.bills.map((b) => ({ id: b.id, name: b.name, sub: b.waiting && !b.held ? 'รอรายได้' : formatBaht(b.held), dim: !b.held, go: tap(b.held, 'บิลนี้ไม่มียอดค้าง พิมพ์ยอดเองได้', (e) => ({ ...e, kind: 'bill', plan: b.id, via })) })),
+    { id: 'card', name: 'ชำระบัตร', sub: formatBaht(s.cardDebt), dim: !s.cardDebt, go: bankOnly('ชำระบัตร', () => { if (amount > s.cardDebt) return warn(s.cardDebt ? `เกินยอดบัตรที่ค้าง ${formatBaht(s.cardDebt)} บาท` : 'ไม่มียอดบัตรค้าง'); tap(s.cardDebt, 'ไม่มียอดบัตรค้าง', (e) => ({ ...e, kind: 'cardpay' }))(); }) },
+    { id: 'save', name: 'โอนออม', sub: s.goal ? formatBaht(s.missing) : '', dim: !s.missing, go: bankOnly('โอนออม', tap(s.missing, 'พิมพ์ยอดที่โอนออมก่อน', (e) => ({ ...e, kind: 'save' }))) },
   ];
-  return <div class="tiles" style={{ height: tilesHeight(tiles.length) }}>{tiles.map((t) =>
-    <button type="button" key={t.id} class={'tile' + (t.name.length > 8 ? ' small' : '') + (t.dim && !amount ? ' dim' : '')} onClick={t.go}><span>{t.name}</span>{t.sub && <small>{t.sub}</small>}</button>)}</div>;
+  return <div class="tiles" style={{ height: tilesHeight(tiles.length) }}>{tiles.map((t, i) =>
+    <button type="button" key={t.id} style={step(i)} class={'tile live' + wave + (t.name.length > 8 ? ' small' : '') + (t.dim && !amount ? ' dim' : '')} onClick={t.go}><span>{t.name}</span>{t.sub && <small>{t.sub}</small>}</button>)}</div>;
 }

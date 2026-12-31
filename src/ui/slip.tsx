@@ -1,18 +1,16 @@
-import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { State } from '../engine/types';
 import type { Moment } from '../engine/dates';
 import { findDuplicate } from '../engine/commands';
 import { formatBaht, type Satang } from '../engine/money';
 import type { Slip } from '../slip/read';
-import { C, Icon, momentText, nameOf } from './parts';
+import { C, fitNum, Icon, momentText, nameOf } from './parts';
 
 /** สลิปที่กำลังตรวจ รูปอยู่ในหน่วยความจำเท่านั้น ทิ้งทันทีเมื่อบันทึกหรือยกเลิก */
 export interface Checking { url: string; read: Slip | null; /** ผู้ใช้ยืนยันว่าเป็นคนละรายการ */ other: boolean }
 
-/** small = เหลือแค่ไอคอน วางข้างข้อความหลังบันทึก ให้ลงสลิปใบถัดไปได้ทันที */
-export function PickSlip({ pick, small }: { pick: (f: File) => void; small?: boolean }) {
-  return <label class={'tool' + (small ? ' only' : '')}><Icon name="camera" size={20} color={small ? C.teal : C.muted} />{!small && <span>เลือกสลิป</span>}
+export function PickSlip({ pick }: { pick: (f: File) => void }) {
+  return <label class="square tool"><Icon name="camera" size={22} color={C.sec} />
     <input type="file" accept="image/*" aria-label="เลือกสลิป" ref={(el) => { if (el) el.oncancel = () => { void import('../slip/read').then((m) => m.coolDown()); }; }}
       onClick={() => { void import('../slip/read').then((m) => m.warmUp()).catch(() => {}); }}
       onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) pick(f); }} /></label>;
@@ -26,12 +24,10 @@ export function slipNote(s: Checking, amount: Satang, timed: boolean): { text: s
   return timed ? { text: 'ยอดจากสลิป', warn: false } : { text: 'ยอดจากสลิป แต่อ่านวันเวลาไม่ได้', warn: true };
 }
 
-export function SlipBand({ slip, shown, zero, note, zoom, children }: { slip: Checking; shown: string; zero: boolean; note: { text: string; warn: boolean }; zoom: () => void; children: ComponentChildren }) {
-  return <div class="band slip-band">
-    <button type="button" class="thumb" aria-label="ดูสลิปเต็มจอ" onClick={zoom}><img src={slip.url} alt="" /><small>แตะเพื่อขยาย</small></button>
-    <div class="slip-side"><div class={'slip-note ' + (note.warn ? 'amber' : 'muted')} role="status">{note.text}</div>
-      <div class="slip-amount"><span class={'num' + (zero ? ' zero' : '')} data-amount style={{ fontSize: `${Math.min(108, Math.floor(430 / shown.length))}px` }}>{shown}</span><span class="muted">บาท</span></div>
-      {children}</div>
+export function SlipBand({ slip, shown, tone, note, zoom }: { slip: Checking; shown: string; tone: string; note: { text: string; warn: boolean }; zoom: () => void }) {
+  return <div class="slip-band">
+    <button type="button" class="thumb" aria-label="ดูสลิปเต็มจอ" onClick={zoom}><img src={slip.url} alt="" /></button>
+    <div class="slip-side"><div class={'slip-note' + (note.warn ? ' amber' : '')} role="status">{note.text}</div><span class={'num' + tone} data-amount style={{ fontSize: fitNum(shown, 84, 430) }}>{shown}</span></div>
   </div>;
 }
 
@@ -50,7 +46,7 @@ export function duplicateOf(state: State, s: Checking, amount: Satang, at: Momen
 export function Clash({ state, hit, today, leave, other }: { state: State; hit: NonNullable<ReturnType<typeof duplicateOf>>; today: string; leave: () => void; other: () => void }) {
   const e = hit.entry;
   return <div class="clash" role="alert"><div class="row"><Icon name="warn" size={24} color={C.amber} /><span class="grow"><b>{hit.sure ? 'บันทึกสลิปนี้ไปแล้ว' : 'อาจซ้ำกับรายการนี้'}</b><small>{nameOf(state, e)}  {momentText(e.at, today)}</small></span><span class="num">{formatBaht(e.amount)}</span></div>
-    <div class="row"><button type="button" class="btn grow" onClick={leave}>ไม่บันทึกซ้ำ</button>{!hit.sure && <button type="button" class="btn grow" onClick={other}>คนละรายการ</button>}</div></div>;
+    <div class="row"><button type="button" class="btn" onClick={leave}>ไม่บันทึกซ้ำ</button>{!hit.sure && <button type="button" class="btn" onClick={other}>คนละรายการ</button>}</div></div>;
 }
 
 /** เลือกรูป → อ่าน QR → อ่านตัวหนังสือ ผลของรูปที่ยกเลิกไปแล้วไม่ถูกใช้ */

@@ -6,7 +6,7 @@ import { RuleError, type Entry, type State } from '../engine/types';
 import glyphs from './glyphs.json';
 
 const SHADE: Record<string, string> = { '#EAF0EF': '#B8C5C2', '#22C4B5': '#178A80', '#8FA09C': '#4E5C59', '#D6AE62': '#8F7543', '#B8C5C2': '#7A8985', '#33413E': '#25302D' };
-export const C = { text: '#EAF0EF', sec: '#B8C5C2', muted: '#8FA09C', teal: '#22C4B5', amber: '#D6AE62', ink: '#07110F', faint: '#33413E' };
+export const C = { text: '#EAF0EF', sec: '#B8C5C2', muted: '#8FA09C', teal: '#22C4B5', amber: '#D6AE62', ink: '#07110F', faint: '#33413E', gold: '#FDBE45' };
 
 const paths = new Map<string, [string, string, number, number]>();
 function pathOf(name: keyof typeof glyphs) {
@@ -39,16 +39,22 @@ export const typed = (satang: number): string => String(Math.floor(satang / 100)
 /** 1234.5 → 1,234.5 คงจุดที่เพิ่งพิมพ์ไว้ */
 export const grouped = (text: string): string => { const [whole, dec] = text.split('.') as [string, string | undefined]; return Number(whole).toLocaleString('en-US') + (dec === undefined ? '' : '.' + dec); };
 
-const SIZES = [132, 132, 132, 132, 132, 124, 108, 90, 82, 74, 66, 60, 56];
-export function Amount({ text, tight, unit = 'บาท', head, children }: { text: string; tight?: boolean; unit?: string; head?: ComponentChildren; children?: ComponentChildren }) {
-  const shown = grouped(text);
-  const size = Math.min(SIZES[Math.min(shown.length, 12)]!, tight ? 96 : 132);
-  return <div class={'band amount' + (head ? ' headed' : '')}>
-    {head}
-    <div class="amount-value" aria-live="off"><span class={'num' + (/[1-9]/.test(text) ? '' : ' zero')} data-amount style={{ fontSize: `min(${size}px, ${(size / 4.3).toFixed(1)}vw, 98cqh)` }}>{shown}</span><span class="unit">{unit}</span></div>
-    {children}
-  </div>;
+/** ขนาดตัวเลขใหญ่ ย่อตามจำนวนหลัก และย่อตามจอที่แคบกว่า 430 */
+export const fitNum = (shown: string, max: number, room: number): string => { const v = Math.min(max, Math.floor(room / shown.length)); return `min(${v}px, ${(v / 4.3).toFixed(2)}vw)`; };
+
+/** หัวข้อบรรทัดบนของการ์ด ด้านขวาบอกวันเวลาเมื่อไม่ใช่ตอนนี้ */
+export const Heading = ({ text, side }: { text: string; side?: string }) => <h2 class="heading"><span class="grow">{text}</span>{side && <span class="stamp">{side}</span>}</h2>;
+
+export function Amount({ text, unit = 'บาท', gold }: { text: string; unit?: string; gold?: boolean }) {
+  const shown = grouped(text), empty = !/[1-9]/.test(text);
+  return <div class="amount-value" aria-live="off"><span class={'num' + (empty ? ' zero' : gold ? ' gold' : '')} data-amount style={{ fontSize: `min(${fitNum(shown, 140, 540)}, 98cqh)` }}>{shown}</span><span class="unit">{unit}</span></div>;
 }
+
+/** หัวหน้าฟอร์ม ตำแหน่งเดียวกันทุกหน้า */
+export const FormHead = ({ title, close, ok, save, remove }: { title: string; close: () => void; ok: boolean; save: () => void; remove?: { label: string; act: () => void } | undefined }) =>
+  <div class="row head"><button type="button" class="square" aria-label="กลับ" onClick={close}><Icon name="arrow" size={26} /></button><h1 class="grow">{title}</h1>
+    {remove && <button type="button" class="square" aria-label={remove.label} onClick={remove.act}><Icon name="trash" size={24} color={C.sec} /></button>}
+    <button type="button" class="save" disabled={!ok} onClick={save}>บันทึก</button></div>;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 /** ลงเลขตั้งแต่นิ้วแตะ ไม่รอยกนิ้ว พิมพ์เร็วหรือใช้สองนิ้วจึงไม่ตกหล่น */
@@ -70,25 +76,28 @@ export const dayName = (d: Day, today: Day) => (d === today ? 'วันนี�
 export const momentText = (m: Moment, today: Day) => (dayName(dayOf(m), today) || dayText(dayOf(m))) + ' ' + m.slice(11);
 
 export function WhenTool({ value, manual, store, set }: { value: Moment; manual: boolean; store: Store; set: (m: Moment | null) => void }) {
-  return <label class={'tool' + (manual ? ' set' : '')}><Icon name="calendar" size={20} color={C.muted} /><span>{momentText(value, dayOf(store.now))}</span>
+  return <label class="square tool"><Icon name="calendar" size={22} color={manual ? C.teal : C.muted} />
     <input type="datetime-local" aria-label="วันเวลา" value={value} min={store.state.settings.openedOn + 'T00:00'} max={store.now}
       onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* iOS เปิดเองอยู่แล้ว */ } }} onChange={(e) => set(e.currentTarget.value.slice(0, 16) || null)} /></label>;
 }
 
 export const NoteTool = ({ note, open }: { note: string; open: () => void }) =>
-  <button type="button" class={'tool' + (note ? ' set' : '')} onClick={open}><Icon name="note" size={20} color={C.muted} /><span>{note || 'หมายเหตุ'}</span></button>;
+  <button type="button" class="square" aria-label="หมายเหตุ" onClick={open}><Icon name="note" size={22} color={note ? C.teal : C.muted} /></button>;
 
 export function NoteField({ note, set, close }: { note: string; set: (t: string) => void; close: () => void }) {
-  return <form class="slot grow" onSubmit={(e) => { e.preventDefault(); close(); }}>
-    <input class="field" style={{ fontSize: '17px' }} aria-label="หมายเหตุ" placeholder="หมายเหตุ" maxLength={120} enterkeyhint="done" autocomplete="off" value={note} autofocus ref={focusOnce} onInput={(e) => set(e.currentTarget.value)} />
-    <button type="submit" class="btn">เสร็จ</button></form>;
+  return <form class="noting" onSubmit={(e) => { e.preventDefault(); close(); }}>
+    <input aria-label="หมายเหตุ" placeholder="หมายเหตุ" maxLength={120} enterkeyhint="done" autocomplete="off" value={note} ref={focusOnce} onInput={(e) => set(e.currentTarget.value)} />
+    <button type="submit">เสร็จ</button></form>;
 }
+
+export const Vias = ({ via, set }: { via: 'bank' | 'card'; set: (v: 'bank' | 'card') => void }) => <><span class="with">จ่ายด้วย</span>
+  <Chip on={via === 'bank'} tap={() => set('bank')}>ธนาคาร</Chip><Chip on={via === 'card'} tap={() => set('card')}>บัตร</Chip></>;
 export const focusOnce = (el: HTMLInputElement | null) => { if (el && !el.dataset.met) { el.dataset.met = '1'; el.focus(); } };
 
 // ---- ข้อความผลลัพธ์ ----
 export function Message({ text, warn, undo }: { text: string; warn?: boolean; undo?: () => void }) {
   return <div class={'message' + (text.length > 38 ? ' long' : '')} role="status"><Icon name={warn ? 'warn' : 'tick'} size={22} color={warn ? C.amber : C.teal} /><span class="grow">{text}</span>
-    {undo && <button type="button" onClick={undo}><Icon name="undo" size={20} color={C.teal} />เลิกทำ</button>}</div>;
+    {undo && <button type="button" onClick={undo}>เลิกทำ</button>}</div>;
 }
 export const errorText = (e: unknown): string => {
   if (e instanceof RuleError) return e.message;
@@ -113,7 +122,7 @@ export function useLive(store: Store | null): void {
   }, [store]);
 }
 
-export const Bar = ({ part, of, gold }: { part: number; of: number; gold?: boolean }) => <div class={'bar' + (gold ? ' full' : '')}><div style={{ width: `${Math.min(100, (part / of) * 100)}%` }} /></div>;
+export const Bar = ({ part, of, tone = '' }: { part: number; of: number; tone?: '' | 'gold' | 'amber' }) => <div class={'bar ' + tone}><div style={{ width: `${of > 0 ? Math.min(100, (part / of) * 100) : part > 0 ? 100 : 0}%` }} /></div>;
 
 /** ทำคำสั่งแล้วแสดงผลพร้อมเลิกทำที่หน้ารายการ คืนข้อความผิดพลาดให้หน้าฟอร์มแสดงเอง */
 export function useRun(store: Store) {
