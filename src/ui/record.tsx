@@ -103,7 +103,7 @@ export function Record({ store, inbox, hidden, call }: { store: Store | null; in
           {msg ? <Message text={msg.text} warn={!msg.receipt && !msg.item} undo={msg.receipt || msg.item ? undo : undefined} />
             : noting ? <NoteField note={draft.note} set={(note) => setDraft((d) => ({ ...d, note }))} close={() => setNoting(false)} />
               : store && <>{draft.mode !== 'in' && <Vias via={draft.via} set={(via) => change({ via })} />}<span class="grow" />
-                <WhenTool value={draft.at ?? store.now} manual={!!draft.at} store={store} set={(at) => change({ at })} /><NoteTool note={draft.note} open={() => setNoting(true)} />{item ? <button type="button" class="square" aria-label="ไม่บันทึกสลิปนี้" onClick={toss}><Icon name="trash" size={22} color={C.muted} /></button> : null}</>}
+                <WhenTool value={draft.at ?? store.now} manual={!!draft.at} store={store} set={(at) => change({ at })} /><NoteTool note={draft.note} open={() => setNoting(true)} />{item ? <button type="button" class="square" aria-label="ไม่บันทึกสลิปนี้" onClick={toss}><Icon name="trash" size={22} color={C.red} /></button> : null}</>}
         </div>
       </section>
       {!store ? <div class="tiles" /> : hit ? <Clash state={store.state} hit={hit} today={dayOf(store.now)} leave={toss} other={() => setApart(true)} />

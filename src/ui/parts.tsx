@@ -5,8 +5,8 @@ import { addDays, dayOf, type Day, type Moment } from '../engine/dates';
 import { RuleError, type Entry, type State } from '../engine/types';
 import glyphs from './glyphs.json';
 
-const SHADE: Record<string, string> = { '#EAF0EF': '#B8C5C2', '#22C4B5': '#178A80', '#8FA09C': '#4E5C59', '#D6AE62': '#8F7543', '#B8C5C2': '#7A8985', '#33413E': '#25302D' };
-export const C = { text: '#EAF0EF', sec: '#B8C5C2', muted: '#8FA09C', teal: '#22C4B5', amber: '#D6AE62', ink: '#07110F', faint: '#33413E', gold: '#FDBE45' };
+const SHADE: Record<string, string> = { '#F47C74': '#A35650', '#EAF0EF': '#B8C5C2', '#22C4B5': '#178A80', '#8FA09C': '#4E5C59', '#D6AE62': '#8F7543', '#B8C5C2': '#7A8985', '#33413E': '#25302D' };
+export const C = { text: '#EAF0EF', sec: '#B8C5C2', muted: '#8FA09C', teal: '#22C4B5', amber: '#D6AE62', ink: '#07110F', faint: '#33413E', gold: '#FDBE45', red: '#F47C74' };
 
 const paths = new Map<string, [string, string, number, number]>();
 function pathOf(name: keyof typeof glyphs) {
@@ -54,7 +54,7 @@ export function Amount({ text, unit = 'บาท', gold }: { text: string; unit?
 /** หัวหน้าฟอร์ม ตำแหน่งเดียวกันทุกหน้า */
 export const FormHead = ({ title, close, ok, save, remove }: { title: string; close: () => void; ok: boolean; save: () => void; remove?: { label: string; act: () => void } | undefined }) =>
   <div class="row head"><button type="button" class="square" aria-label="กลับ" onClick={close}><Icon name="arrow" size={26} /></button><h1 class="grow">{title}</h1>
-    {remove && <button type="button" class="square" aria-label={remove.label} onClick={remove.act}><Icon name="trash" size={24} color={C.sec} /></button>}
+    {remove && <button type="button" class="square" aria-label={remove.label} onClick={remove.act}><Icon name="trash" size={24} color={C.red} /></button>}
     <button type="button" class="save" disabled={!ok} onClick={save}>บันทึก</button></div>;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];

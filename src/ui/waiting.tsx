@@ -85,7 +85,7 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
         {list.filter((x) => dayOf(x.at) === d).map((x) => <button type="button" key={x.id} class="slip" aria-pressed={on.has(x.id)} onClick={() => toggle(x.id)}><Mark on={on.has(x.id)} /><span class="num time">{x.at.slice(11)}</span><span class="num">{formatBaht(x.amount)}</span></button>)}</section>)}</main>
       <section class="band pick">
         <div class="row picked">{said || <><b class="grow">{picked.length > 1 ? `เลือกไว้ ${picked.length} ใบ` : 'ใบที่เลือก'}</b><span class="num" data-picked>{formatBaht(total)}</span>
-          <button type="button" class="square" aria-label="ไม่บันทึกใบที่เลือก" onClick={() => toss(picked)}><Icon name="trash" size={22} color={C.muted} /></button></>}</div>
+          <button type="button" class="square" aria-label="ไม่บันทึกใบที่เลือก" onClick={() => toss(picked)}><Icon name="trash" size={22} color={C.red} /></button></>}</div>
         <div class="row kinds"><Chip on={!due} tap={() => { setDue(false); setNaming(false); setBeat((n) => n + 1); }}>จ่าย</Chip><Chip on={due} tap={() => { setDue(true); setNaming(false); setBeat((n) => n + 1); }}>บิล บัตร ออม</Chip></div>
         {dup?.hit ? <Clash state={state} hit={dup.hit} today={today} leave={() => toss([dup.item])} other={() => setApart([...apart, dup.item.id])} />
           : due ? <DueTiles store={store} via="bank" amount={total} wave={wave} settled={false} fill={() => {}} warn={warn} save={save} />
