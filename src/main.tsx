@@ -10,11 +10,10 @@ import { PlanPage } from './ui/plan';
 import { Record } from './ui/record';
 import { SettingsPage } from './ui/settings';
 import { SummaryPage } from './ui/summary';
-import { keepFresh, working } from './ui/update';
+import { AWAY_MS, keepFresh, working } from './ui/update';
 import { fitViewport } from './ui/viewport';
 import './ui/styles.css';
 
-const AWAY_MS = 2 * 60_000;
 const inbox = new Inbox(localStorage, () => thaiMoment(Date.now()));
 /** คำสั่งลัดใช้เวลาอ่านสลิปสักครู่ เปิดแอปต่อจากธนาคารทันทีจึงต้องเช็กซ้ำ */
 const CHECK_AT = [0, 4_000, 10_000, 25_000, 60_000];
@@ -70,7 +69,7 @@ function App() {
     <div style={{ flex: 1, minHeight: 0 }}><Record store={store} inbox={inbox} hidden={tab !== 'record'} call={call} />
       {page('history', (form) => <History store={store!} form={form} />)}
       {page('plan', (form) => <PlanPage store={store!} form={form} />)}
-      {page('summary', () => <SummaryPage store={store!} slips={inbox.items} go={go} pick={() => { setTab('record'); setCall((n) => n + 1); }} />)}
+      {page('summary', (form) => <SummaryPage store={store!} form={form} slips={inbox.items} go={go} pick={() => { setTab('record'); setCall((n) => n + 1); }} />)}
       {page('settings', (form) => <SettingsPage store={store!} inbox={inbox} form={form} back={() => setTab(from.current)} />)}</div>
     <button type="button" class="square gear" aria-label="ตั้งค่า" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon name="gear" size={26} color={tab === 'settings' ? C.teal : C.sec} /></button>
     <nav class={'nav' + (tab === 'record' || forms[tab] ? ' over-keys' : '')}>{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>

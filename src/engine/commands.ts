@@ -61,12 +61,12 @@ export function checkState(s: State): void {
   for (const e of s.entries.values()) {
     if (e.ref) { if (refs.has(e.ref)) fail('duplicate-ref', 'บันทึกสลิปนี้ไปแล้ว'); refs.add(e.ref); }
     if (e.kind === 'income' || e.kind === 'expense') { if (s.cats.get(e.cat)?.kind !== (e.kind === 'income' ? 'in' : 'pay')) fail('missing-category', 'หมวดนี้มีรายการใช้อยู่'); }
-    else if (e.kind === 'bill' && s.plans.get(e.plan)?.kind !== 'bill') fail('missing-plan', 'บิลนี้มีรายการจ่ายอยู่');
+    else if (e.kind === 'bill' && s.plans.get(e.plan)?.kind !== 'bill') fail('missing-plan', 'รายจ่ายรายเดือนนี้มีรายการจ่ายอยู่');
   }
 }
 
 function checkEntry(s: State, e: EntryInput, now: Moment, old?: Entry): void {
-  if (!Number.isSafeInteger(e.amount) || e.amount <= 0) fail('amount', 'ใส่ยอดมากกว่า 0');
+  if (!Number.isSafeInteger(e.amount) || e.amount < 0 || (e.amount === 0 && e.kind !== 'match')) fail('amount', 'ใส่ยอดมากกว่า 0');
   if (e.amount > MAX_AMOUNT) fail('amount', 'ยอดมากเกินไป');
   if (!isMoment(e.at)) fail('time', 'วันเวลาไม่ถูกต้อง');
   if (e.at > now && e.at !== old?.at) fail('future', 'ลงรายการล่วงหน้าไม่ได้');
@@ -78,8 +78,8 @@ function checkEntry(s: State, e: EntryInput, now: Moment, old?: Entry): void {
   }
   if (e.kind === 'bill') {
     const p = s.plans.get(e.plan);
-    if (!p || p.kind !== 'bill') return fail('plan', 'เลือกบิลก่อน');
-    if (p.deletedFrom && !(old?.kind === 'bill' && old.plan === p.id)) fail('plan-deleted', 'บิลนี้ลบไปแล้ว');
+    if (!p || p.kind !== 'bill') return fail('plan', 'เลือกรายจ่ายรายเดือนก่อน');
+    if (p.deletedFrom && !(old?.kind === 'bill' && old.plan === p.id)) fail('plan-deleted', 'รายจ่ายรายเดือนนี้ลบไปแล้ว');
   }
 }
 
@@ -90,11 +90,12 @@ function cleanEntry(e: EntryInput, seq: number): Entry {
     case 'income': return { ...base, kind: e.kind, cat: e.cat };
     case 'expense': return { ...base, kind: e.kind, cat: e.cat, via: e.via };
     case 'bill': return { ...base, kind: e.kind, plan: e.plan, via: e.via };
+    case 'match': return { ...base, kind: e.kind, of: e.of };
     default: return { ...base, kind: e.kind };
   }
 }
 
-const PLAN_WORD = { bill: 'บิล', goal: 'เป้าออม' } as const;
+const PLAN_WORD = { bill: 'รายจ่ายรายเดือน', goal: 'เป้าออม' } as const;
 
 const nextSeq = (m: ReadonlyMap<string, { seq: number }>) => { let n = 0; for (const x of m.values()) if (x.seq > n) n = x.seq; return n + 1; };
 
@@ -162,7 +163,7 @@ export function plan(s: State, cmd: Command, now: Moment): Change[] {
     }
     case 'closeBill': {
       const before = needPlan(cmd.id), cycle = currentCycle(s, now);
-      if (before.kind !== 'bill') fail('plan', 'ปิดได้เฉพาะบิล');
+      if (before.kind !== 'bill') fail('plan', 'เลิกกันเงินได้เฉพาะรายจ่ายรายเดือน');
       return before.closedThrough === cycle ? [] : [{ store: 'plans', id: before.id, before, after: { ...before, closedThrough: cycle } }];
     }
     case 'setCycleDay': return changeCycleDay(s, cmd.day, now);
@@ -200,6 +201,7 @@ const exact = (ref?: string) => !!ref && !ref.startsWith('text:'); // text: = �
 export function findDuplicate(s: State, slip: { ref?: string; amount: Satang; at: Moment }): { sure: boolean; entry: Entry } | null {
   let near: Entry | null = null;
   for (const e of s.entries.values()) {
+    if (e.kind === 'match') continue;
     if (slip.ref && e.ref === slip.ref) return { sure: true, entry: e };
     if (!(exact(slip.ref) && exact(e.ref)) && e.amount === slip.amount && isDay(dayOf(slip.at)) && minutesBetween(e.at, slip.at) <= 10) near ??= e;
   }

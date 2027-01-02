@@ -68,7 +68,7 @@ export function Keypad({ press }: { press: (k: string) => void }) {
 /** ช่องหมวดสูงสองแถว ถ้ามากกว่านั้นเป็นสามแถว และเผยแถวที่สี่ให้รู้ว่าเลื่อนได้ */
 export const tilesHeight = (count: number): string => (count <= 8 ? '132px' : count <= 12 ? '202px' : '224px');
 
-export const nameOf = (s: State, e: Entry) => e.kind === 'income' || e.kind === 'expense' ? s.cats.get(e.cat)!.name : e.kind === 'bill' ? s.plans.get(e.plan)!.name : e.kind === 'cardpay' ? 'ชำระบัตร' : 'โอนออม';
+export const nameOf = (s: State, e: Entry) => e.kind === 'income' || e.kind === 'expense' ? s.cats.get(e.cat)!.name : e.kind === 'bill' ? s.plans.get(e.plan)!.name : e.kind === 'cardpay' ? 'ชำระบัตร' : e.kind === 'match' ? (e.of === 'card' ? 'ปรับยอดบัตร' : 'ปรับยอดบัญชี') : 'โอนออม';
 
 // ---- วันเวลา ----
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];

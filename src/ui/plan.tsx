@@ -11,7 +11,7 @@ const WORD = { bill: 'รายจ่ายรายเดือน', goal: 'เ
 const percent = (v: number) => v / 100 + '% ของรายได้';
 /** สั้นที่สุดที่บอกว่ารายการนี้อยู่ตรงไหน เริ่มจากเรื่องที่สำคัญกว่า */
 function billNote(b: BillLine, paid: number): string {
-  if (b.closed) return 'ปิดแล้ว';
+  if (b.closed) return 'เลิกกันเงินแล้ว';
   if (b.carried) return `ค้างรอบก่อน ${formatBaht(b.carried)}`;
   if (b.waiting) return percent(b.value);
   if (!b.held) return 'จ่ายแล้ว';
@@ -82,8 +82,8 @@ function PlanForm({ kind, line, income, form, run, close }: { kind: Kind; line: 
         <Amount text={d.amt} unit={d.pct ? '%' : 'บาท'} />
         <div class="foot">{warn ? <Message text={warn} warn /> : <><Chip on={!d.pct} tap={() => change({ pct: false })}>บาท</Chip><Chip on={d.pct} tap={() => change({ pct: true })}>% ของรายได้</Chip><span class={'grow note' + (over ? ' amber' : '')}>{note}</span></>}</div>
       </section>
-      {line && kind === 'bill' && !line.closed && (!!line.held || line.pct) && <div class="closing"><span class="grow">เลิกกันเงิน {formatBaht(line.held ?? 0)} ของรอบนี้</span>
-        <button type="button" onClick={() => act({ do: 'closeBill', id }, `ปิด ${line.name} แล้ว`)}>ปิดบิล</button></div>}
+      {line && kind === 'bill' && !line.closed && (!!line.held || line.pct) && <div class="closing"><span class="grow">ยังกันเงินไว้ {formatBaht(line.held ?? 0)}</span>
+        <button type="button" onClick={() => act({ do: 'closeBill', id }, `เลิกกันเงิน ${line.name} แล้ว`)}>ไม่ต้องกันแล้ว</button></div>}
     </section>
     <Keypad press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
   </div>;

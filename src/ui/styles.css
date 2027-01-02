@@ -100,14 +100,26 @@ input::placeholder { color: var(--muted); opacity: .75; }
 .tile.small { font-size: 14px; }
 .tile small { white-space: nowrap; font: 600 15px var(--num); color: var(--sec); }
 .tile.live, .tile[aria-pressed=true] { background: var(--live); color: var(--text); }
-.tile.dim { opacity: .5; }
 .tile.new { background: none; }
 .tile.off { height: 48px; color: var(--muted); }
 @keyframes invite-a { 0%, 24%, 100% { transform: none; box-shadow: inset 0 0 0 0 var(--teal); } 9% { transform: translateY(-4px); box-shadow: inset 0 0 0 2px var(--teal); } }
 @keyframes invite-b { 0%, 24%, 100% { transform: none; box-shadow: inset 0 0 0 0 var(--teal); } 9% { transform: translateY(-4px); box-shadow: inset 0 0 0 2px var(--teal); } }
 .invite-a { animation: invite-a 2.8s ease-in-out calc(.5s + var(--i) * .1s) infinite; }
 .invite-b { animation: invite-b 2.8s ease-in-out calc(.5s + var(--i) * .1s) infinite; }
-@media (prefers-reduced-motion: reduce) { .tile { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tile, .act { animation: none; } }
+
+/* แท็บบัตรและออม */
+.acts { --i: 0; flex: none; height: 132px; display: flex; flex-direction: column; gap: 8px; }
+.act { flex: none; height: 62px; padding: 0 18px; border-radius: 10px; background: var(--rest); display: flex; align-items: center; justify-content: space-between; gap: 12px; white-space: nowrap; } .act:disabled { opacity: 1; color: var(--muted); }
+.act b { font-size: 19px; font-weight: 600; } .act .num { font-size: 19px; color: var(--sec); } .act:disabled .num { color: var(--muted); } .act.live { background: var(--live); } .act + .act { --i: 1; }
+.acts .hint { flex: none; height: 62px; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; }
+.face { position: relative; flex: 0 1 auto; width: 100%; aspect-ratio: 1.586; min-height: 0; overflow: hidden; padding: 16px 20px; border-radius: 18px; background: linear-gradient(135deg, #10302C, #123530); box-shadow: inset 0 0 0 1px rgba(234, 240, 239, .16), 0 14px 30px rgba(0, 0, 0, .35); display: flex; flex-direction: column; }
+.dust { position: absolute; inset: 0; width: 100%; height: 100%; } .chip-art { width: 50px; height: 40px; } .face > :not(.dust) { position: relative; }
+.face h2 { flex: none; height: 28px; display: flex; align-items: center; gap: 12px; font-size: 17px; } .face small { font-size: 16px; font-weight: 400; white-space: nowrap; }
+.face-value { flex: 1; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: space-between; gap: 12px; } .face-value .num { line-height: 1; letter-spacing: -.015em; text-shadow: 0 2px 12px rgba(7, 17, 15, .55); } .face-value .zero { color: #6F8C87; }
+.face-foot { flex: none; height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; color: #C9DEDA; white-space: nowrap; }
+.foot.under { flex: 1 0 44px; height: auto; border: 0; margin: 0 -6px 0 2px; }
+.aim { flex: none; padding-bottom: 14px; display: flex; flex-direction: column; gap: 10px; } .aim > div:last-child { display: flex; justify-content: space-between; font-size: 16px; color: var(--muted); }
 
 .keypad { flex: none; background: #111917; border-top: 1px solid #2A3532; padding: 10px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .key { height: 58px; border-radius: 9px; background: #18221F; border: 1px solid #303E3A; font: 600 28px var(--num); display: flex; align-items: center; justify-content: center; touch-action: none; }
@@ -184,5 +196,5 @@ input::placeholder { color: var(--muted); opacity: .75; }
 .clash b { display: block; font-size: 17px; font-weight: 600; } .clash small { font-size: 15px; color: var(--sec); } .clash .num { font-size: 28px; } .clash .btn { height: 52px; }
 
 /* จอเตี้ย: ย่อแป้นและช่องหมวด ให้ยอดเงินยังมีที่ */
-@media (max-height: 760px) { .key { height: 44px; } .tiles { height: 108px !important; } .tiles .tile { height: 50px; } }
+@media (max-height: 760px) { .key { height: 44px; } .tiles { height: 108px !important; } .tiles .tile { height: 50px; } .acts { height: 108px; } .act, .acts .hint { height: 50px; } .face { padding: 8px 16px; } .face .chip-art { width: 40px; height: 32px; } .aim { padding-bottom: 8px; } .aim > div:last-child { display: none; } .aim + .foot { height: 44px; } }
 @media (max-width: 400px) { .foot .square { width: 38px; } .foot .chip { padding: 0 11px; } .wait-head { gap: 2px; } .wait-head h1 { gap: 6px; font-size: 24px; } .wait-head h1 .num { font-size: 42px; } .head h1 { font-size: 17px; } .save { padding: 0 14px; } }

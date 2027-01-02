@@ -3,23 +3,28 @@ import type { Store } from '../data/store';
 import type { Moment } from '../engine/dates';
 import { findDuplicate } from '../engine/commands';
 import { formatBaht, type Satang } from '../engine/money';
-import { summarize } from '../engine/summary';
+import type { BillLine } from '../engine/summary';
 import type { Entry, EntryInput, State, Via } from '../engine/types';
 import { C, errorText, focusOnce, Icon, momentText, nameOf, newId, tilesHeight } from './parts';
 
-/** ช่องหมวดและช่องบิล ใช้ร่วมกันระหว่างหน้าบันทึกกับหน้าสลิปรอ */
+/** ช่องหมวดและช่องรายจ่ายรายเดือน ใช้ร่วมกันระหว่างหน้าบันทึกกับหน้าสลิปรอ */
 export type Make = (base: { id: string; at: Moment; amount: Satang; note?: string }) => EntryInput;
 type Kind = 'in' | 'pay';
 const step = (i: number) => ({ '--i': Math.min(i, 11) });
 
 export const catsOf = (state: State, kind: Kind) => [...state.cats.values()].filter((c) => c.kind === kind && !c.off).sort((a, b) => a.seq - b.seq);
 
-/** wave = คลาสชวนกด ว่าง = ยังแตะไม่ได้ผล */
-export function CatTiles({ state, kind, via, wave, save, add }: { state: State; kind: Kind; via: Via; wave: string; save: (m: Make) => void; add: () => void }) {
+/** รายจ่ายรายเดือนที่ยังกันเงินอยู่ จ่ายครบแล้วหายไป รอบหน้ากลับมาเอง */
+export const dueOf = (bills: readonly BillLine[]) => bills.filter((b) => b.held > 0);
+
+/** wave = คลาสชวนกด ว่าง = ยังแตะไม่ได้ผล, due ต่อท้ายหมวดเสมอ หมวดที่จำตำแหน่งได้แล้วจึงไม่ขยับ, fill = แตะตอนยังไม่พิมพ์ เติมยอดที่กันไว้ให้ */
+export function CatTiles({ state, kind, via, wave, save, add, due = [], fill }: { state: State; kind: Kind; via: Via; wave: string; save: (m: Make) => void; add: () => void; due?: readonly BillLine[]; fill?: ((v: Satang) => void) | undefined }) {
   const cats = catsOf(state, kind);
-  return <div class="tiles" style={{ height: tilesHeight(cats.length + 1) }}>
+  return <div class="tiles" style={{ height: tilesHeight(cats.length + due.length + 1) }}>
     {cats.map((c, i) => <button type="button" key={c.id} style={step(i)} class={'tile' + (c.name.length > 8 ? ' small' : '') + (wave ? ' live' + wave : '')}
       onClick={() => save((b) => kind === 'in' ? { ...b, kind: 'income', cat: c.id } : { ...b, kind: 'expense', cat: c.id, via })}><span>{c.name}</span></button>)}
+    {due.map((b, i) => <button type="button" key={b.id} style={step(cats.length + i)} class={'tile' + (b.name.length > 8 ? ' small' : '') + (wave ? ' live' + wave : '')}
+      onClick={() => fill ? fill(b.held) : save((e) => ({ ...e, kind: 'bill', plan: b.id, via }))}><span>{b.name}</span><small>{formatBaht(b.held)}</small></button>)}
     <button type="button" class="tile new" aria-label="หมวดใหม่" onClick={add}><Icon name="add" size={22} color={C.muted} /></button></div>;
 }
 
@@ -36,24 +41,6 @@ export function NewCategory({ store, kind, first, close, warn }: { store: Store;
     <input class="field" aria-label="ชื่อหมวด" placeholder={kind === 'in' ? 'ชื่อหมวด เช่น ค่าสอน' : 'ชื่อหมวด เช่น กาแฟ'} maxLength={30} enterkeyhint="done" autocomplete="off" value={name} ref={first ? undefined : focusOnce} onInput={(e) => setName(e.currentTarget.value)} />
     <div class="row">{!first && <button type="button" class="btn quiet" onClick={close}>ยกเลิก</button>}
       <button type="submit" class="btn go" disabled={!name.trim() || taken}>{taken ? 'มีหมวดนี้แล้ว' : first ? 'สร้างหมวดแรก' : 'สร้างหมวด'}</button></div></form>;
-}
-
-/** บิลที่กันไว้ ชำระบัตร และโอนออม แตะตอนยังไม่พิมพ์ยอด = เติมยอดที่เหลือให้ตรวจก่อน */
-export function DueTiles({ store, via, amount, wave, fill, warn, save, settled }: { store: Store; via: Via; amount: Satang; wave: string; settled: boolean; fill: (v: Satang) => void; warn: (t: string) => void; save: (m: Make) => void }) {
-  const s = summarize(store.state, store.now);
-  const tap = (left: number, none: string, make: Make) => () => {
-    if (amount) return save(make);
-    if (settled) return;
-    if (left) fill(left); else warn(none);
-  };
-  const bankOnly = (what: string, go: () => void) => () => (via === 'card' ? warn(`${what}ได้จากธนาคารเท่านั้น`) : go());
-  const tiles = [
-    ...s.bills.map((b) => ({ id: b.id, name: b.name, sub: b.waiting && !b.held ? 'รอรายได้' : formatBaht(b.held), dim: !b.held, go: tap(b.held, 'บิลนี้ไม่มียอดค้าง พิมพ์ยอดเองได้', (e) => ({ ...e, kind: 'bill', plan: b.id, via })) })),
-    { id: 'card', name: 'ชำระบัตร', sub: formatBaht(s.cardDebt), dim: !s.cardDebt, go: bankOnly('ชำระบัตร', () => { if (amount > s.cardDebt) return warn(s.cardDebt ? `เกินยอดบัตรที่ค้าง ${formatBaht(s.cardDebt)} บาท` : 'ไม่มียอดบัตรค้าง'); tap(s.cardDebt, 'ไม่มียอดบัตรค้าง', (e) => ({ ...e, kind: 'cardpay' }))(); }) },
-    { id: 'save', name: 'โอนออม', sub: s.goal ? formatBaht(s.missing) : '', dim: !s.missing, go: bankOnly('โอนออม', tap(s.missing, 'พิมพ์ยอดที่โอนออมก่อน', (e) => ({ ...e, kind: 'save' }))) },
-  ];
-  return <div class="tiles" style={{ height: tilesHeight(tiles.length) }}>{tiles.map((t, i) =>
-    <button type="button" key={t.id} style={step(i)} class={'tile live' + wave + (t.name.length > 8 ? ' small' : '') + (t.dim && !amount ? ' dim' : '')} onClick={t.go}><span>{t.name}</span>{t.sub && <small>{t.sub}</small>}</button>)}</div>;
 }
 
 // ---- สลิปซ้ำ ----

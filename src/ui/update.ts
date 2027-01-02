@@ -20,3 +20,6 @@ export function keepFresh(): void {
   });
   sw.register('./sw.js').then((r) => { reg = r; }, console.error);
 }
+
+/** ออกจากแอปนานเท่านี้ถือว่าเริ่มใหม่ กลับมาที่แท็บจ่ายของหน้าบันทึก */
+export const AWAY_MS = 2 * 60_000;

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cycleStarts, lastStart, nextStart, thaiMoment } from '../src/engine/dates';
 import { formatBaht, parseBaht, percentOf } from '../src/engine/money';
 import { findDuplicate } from '../src/engine/commands';
-import { cycleReport } from '../src/engine/summary';
+import { cycleReport, summarize } from '../src/engine/summary';
 import { Store } from '../src/data/store';
 import { B, Bench, uid } from './helpers';
 
@@ -121,6 +121,28 @@ describe('กติกาที่ต้องปฏิเสธ', () => {
     await b.run({ do: 'setCategoryOff', id: 'gym', off: true });
     await expect(b.add({ kind: 'expense', cat: 'gym', amount: B(1) })).rejects.toMatchObject({ code: 'category-off' });
     expect(b.sum.byCategory).toMatchObject([{ name: 'ยิม', amount: B(900) }]);
+  });
+  it('ปรับให้ตรง: นับต่อจากยอดจริง ลงรายการเก่าที่ลืมแล้วยอดไม่ถูกหักซ้ำ', async () => {
+    const b = await Bench.start('2027-01-05T09:00'); await b.run({ do: 'setOpening', bank: B(10000), card: 0 });
+    await b.add({ kind: 'expense', amount: B(3000), via: 'card' });
+    b.go('2027-01-05T12:00'); const receipt = (await b.add({ kind: 'match', of: 'card', amount: B(3250) }))!;
+    expect([b.sum.cardDebt, b.sum.bank, b.sum.spent, b.sum.available]).toEqual([B(3250), B(10000), B(3000), B(6750)]);
+    await b.add({ kind: 'expense', amount: B(250), via: 'card', at: '2027-01-05T10:00' }); // ที่ลืมไว้ รวมอยู่ในยอดจริงแล้ว
+    expect([b.sum.cardDebt, b.sum.spent]).toEqual([B(3250), B(3250)]);
+    await b.add({ kind: 'expense', amount: B(50), via: 'card' }); // นาทีเดียวกันแต่ลงทีหลัง = ใหม่กว่า
+    expect(b.sum.cardDebt).toBe(B(3300));
+    await b.add({ kind: 'cardpay', amount: B(3300) }); expect([b.sum.cardDebt, b.sum.bank]).toEqual([0, B(6700)]);
+    await expect(b.store.undo(receipt)).resolves.toBeUndefined(); expect(b.sum.cardDebt).toBe(0);
+    await b.add({ kind: 'match', of: 'bank', amount: 0 }); expect([b.sum.bank, b.sum.cardDebt]).toEqual([0, 0]);
+    await expect(b.add({ kind: 'match', of: 'bank', amount: -1 })).rejects.toThrow();
+    await b.reopen(); expect(b.sum.bank).toBe(0);
+  });
+  it('สลิปรอหักทันที ยกเว้นที่เก่ากว่ายอดจริงที่บอกไว้ เลือกหมวดแล้วยอดเท่าเดิม', async () => {
+    const b = await Bench.start('2027-01-05T09:00'); await b.run({ do: 'setOpening', bank: B(27000), card: 0 });
+    const slip = { at: '2027-01-05T08:30', amount: B(270) }, now = () => summarize(b.store.state, b.store.now, [slip]);
+    const before = now(); expect([before.bank, before.spentToday, before.leftToday]).toEqual([B(26730), B(270), B(730)]);
+    await b.add({ kind: 'expense', ...slip }); const after = b.sum; expect([after.bank, after.spentToday, after.leftToday]).toEqual([B(26730), B(270), B(730)]);
+    await b.add({ kind: 'match', of: 'bank', amount: B(26000) }); expect(now().bank).toBe(B(26000));
   });
   it('หาสลิปซ้ำ', async () => {
     const b = await Bench.start('2027-01-10T08:00');

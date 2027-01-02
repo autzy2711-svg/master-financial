@@ -1,6 +1,6 @@
 import { addDays, cycleOf, cycleStarts, dayOf, daysBetween, type Day, type Moment } from './dates';
 import { percentOf, type Satang } from './money';
-import type { Entry, Plan, State } from './types';
+import type { Entry, Plan, State, Via } from './types';
 
 export interface PlanLine { id: string; name: string; pct: boolean; value: number; /** ยอดตามแผนของรอบนี้ */ amount: Satang; /** รายการ % ที่ยังไม่มีรายได้ให้คิด */ waiting: boolean }
 export interface BillLine extends PlanLine { /** ยังกันอยู่ รวมที่ค้างจากรอบก่อน */ held: Satang; carried: Satang; closed: boolean }
@@ -19,23 +19,25 @@ export interface Summary {
 export const isSpending = (e: Entry): boolean => e.kind === 'expense' || e.kind === 'bill';
 export const byTime = (a: Entry, b: Entry): number => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq);
 
-export function bankOf(s: State): Satang {
-  let v = s.settings.openingBank;
-  for (const e of s.entries.values()) {
-    if (e.kind === 'income') v += e.amount;
-    else if (e.kind === 'cardpay' || e.kind === 'save' || e.via === 'bank') v -= e.amount;
-  }
+/** ครั้งล่าสุดที่ผู้ใช้บอกยอดจริงของบัญชีหรือบัตร */
+export function lastMatch(s: State, of: Via): Entry | undefined {
+  let last: Entry | undefined;
+  for (const e of s.entries.values()) if (e.kind === 'match' && e.of === of && (!last || byTime(last, e) < 0)) last = e;
+  return last;
+}
+
+function balance(s: State, of: Via, opening: Satang, move: (e: Entry) => Satang): Satang {
+  const last = lastMatch(s, of);
+  let v = last ? last.amount : opening;
+  for (const e of s.entries.values()) if (!last || byTime(e, last) > 0) v += move(e);
   return v;
 }
 
-export function cardDebtOf(s: State): Satang {
-  let v = s.settings.openingCard;
-  for (const e of s.entries.values()) {
-    if (e.kind === 'cardpay') v -= e.amount;
-    else if ((e.kind === 'expense' || e.kind === 'bill') && e.via === 'card') v += e.amount;
-  }
-  return v;
-}
+export const bankOf = (s: State): Satang => balance(s, 'bank', s.settings.openingBank, (e) =>
+  e.kind === 'income' ? e.amount : e.kind === 'cardpay' || e.kind === 'save' || ('via' in e && e.via === 'bank') ? -e.amount : 0);
+
+export const cardDebtOf = (s: State): Satang => balance(s, 'card', s.settings.openingCard, (e) =>
+  e.kind === 'cardpay' ? -e.amount : 'via' in e && e.via === 'card' ? e.amount : 0);
 
 const versionAt = (p: Plan, cycle: Day) => p.versions.findLast((v) => v.from <= cycle);
 const alive = (p: Plan, cycle: Day) => (!p.deletedFrom || cycle < p.deletedFrom) && !!versionAt(p, cycle);
@@ -46,7 +48,7 @@ function planned(p: Plan, cycle: Day, income: Satang): Satang {
 }
 
 /**
- * เงินที่ยังกันอยู่ของบิลหนึ่งใบ คำนวณจากการจ่ายจริงทุกครั้ง
+ * เงินที่ยังกันอยู่ของรายจ่ายรายเดือนหนึ่งรายการ คำนวณจากการจ่ายจริงทุกครั้ง
  * การจ่ายตัดรอบที่ค้างเก่าสุดก่อน และไม่ตัดล่วงหน้าไปรอบที่ยังไม่ถึง ส่วนที่จ่ายเกินแผนไม่ทำให้เงินกันติดลบ
  */
 function heldOf(p: Plan, starts: readonly Day[], current: Day, incomeOf: (c: Day) => Satang, payments: readonly Entry[]) {
@@ -67,8 +69,11 @@ function heldOf(p: Plan, starts: readonly Day[], current: Day, incomeOf: (c: Day
   return { held, carried: held - (now?.c === current ? now.rest : 0) };
 }
 
-/** ทุกยอดในแอปมาจากฟังก์ชันนี้ที่เดียว ไม่มีการเก็บยอดสะสมไว้ที่อื่น */
-export function summarize(s: State, now: Moment): Summary {
+/**
+ * ทุกยอดในแอปมาจากฟังก์ชันนี้ที่เดียว ไม่มีการเก็บยอดสะสมไว้ที่อื่น
+ * waiting = สลิปที่ยังไม่เลือกหมวด เงินออกไปแล้วจึงหักเลย เว้นแต่เก่ากว่ายอดจริงที่ผู้ใช้บอกไว้
+ */
+export function summarize(s: State, now: Moment, waiting: readonly { at: Moment; amount: Satang }[] = []): Summary {
   const first = s.settings.rules[0]!.from;
   const today = dayOf(now) < first ? first : dayOf(now);
   const starts = cycleStarts(s.settings.rules, today);
@@ -94,7 +99,12 @@ export function summarize(s: State, now: Moment): Summary {
     else bills.push({ ...line, ...heldOf(p, starts, start, incomeOf, (pays.get(p.id) ?? []).sort(byTime)), closed: p.closedThrough === start });
   }
 
-  const bank = bankOf(s), cardDebt = cardDebtOf(s);
+  let bank = bankOf(s);
+  const cardDebt = cardDebtOf(s), known = waiting.length ? lastMatch(s, 'bank')?.at ?? '' : '';
+  for (const w of waiting) {
+    if (w.at > known) bank -= w.amount;
+    if (dayOf(w.at) === today) spentToday += w.amount;
+  }
   const billsHeld = bills.reduce((a, b) => a + b.held, 0), goal = goals.reduce((a, g) => a + g.amount, 0);
   const afterHeld = bank - billsHeld - cardDebt, missing = Math.max(0, goal - saved), available = afterHeld - missing;
   const daysLeft = daysBetween(today, end) + 1;

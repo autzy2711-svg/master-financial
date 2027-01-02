@@ -4,6 +4,7 @@ import type { Store } from '../data/store';
 import { applyChanges, plan } from '../engine/commands';
 import { addDays, cycleStarts, dayOf } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
+import { lastMatch } from '../engine/summary';
 import type { State } from '../engine/types';
 import { Amount, C, Chip, dayText, focusOnce, FormHead, Heading, Icon, Keypad, Message, momentText, newId, pressKey, typed, useForm, useLive, useRun } from './parts';
 
@@ -95,7 +96,7 @@ function OpeningForm({ store, form, run, close, of }: Sub & { of: 'bank' | 'card
   return <div class="screen"><section class="main">
     <FormHead title="ยอดตอนเริ่มใช้" close={close} ok={value !== was} save={save} />
     <section class="band card"><Heading text={of === 'bank' ? 'ยอดบัญชีตอนเริ่มใช้' : 'ยอดบัตรค้างตอนเริ่มใช้'} /><Amount text={amt} />
-      <div class="foot plain">{warn ? <Message text={warn} warn /> : `ยอดก่อนเริ่มลงรายการในแอป (${dayText(store.state.settings.openedOn)})`}</div></section>
+      <div class="foot plain">{warn ? <Message text={warn} warn /> : lastMatch(store.state, of) ? 'ปรับยอดให้ตรงไปแล้ว ค่านี้ไม่เปลี่ยนยอดตอนนี้' : `ยอดก่อนเริ่มลงรายการในแอป (${dayText(store.state.settings.openedOn)})`}</div></section>
   </section><Keypad press={(k) => { setAmt((a) => pressKey(a, k)); setWarn(null); }} /></div>;
 }
 

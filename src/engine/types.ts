@@ -9,7 +9,9 @@ export type Entry =
   | (EntryBase & { kind: 'expense'; cat: string; via: Via })
   | (EntryBase & { kind: 'bill'; plan: string; via: Via })
   | (EntryBase & { kind: 'cardpay' })
-  | (EntryBase & { kind: 'save' });
+  | (EntryBase & { kind: 'save' })
+  /** ยอดจริงจากธนาคาร ณ เวลานั้น ยอดของบัญชีหรือบัตรนับต่อจากตรงนี้ รายการที่เก่ากว่าจึงไม่ถูกหักซ้ำ */
+  | (EntryBase & { kind: 'match'; of: Via });
 
 export interface Category { id: string; kind: 'pay' | 'in'; name: string; off: boolean; seq: number }
 
@@ -19,7 +21,7 @@ export interface Plan {
   id: string; kind: 'bill' | 'goal'; name: string; seq: number;
   /** ค่าที่ใช้ตั้งแต่รอบ from เป็นต้นไป รอบก่อนหน้านั้นไม่เปลี่ยน */
   versions: (PlanValue & { from: Day })[];
-  /** ปิดบิลทุกรอบจนถึงรอบนี้แล้ว */
+  /** เลิกกันเงินทุกรอบจนถึงรอบนี้แล้ว */
   closedThrough?: Day;
   /** ลบแล้ว ไม่กันเงินตั้งแต่รอบนี้ */
   deletedFrom?: Day;

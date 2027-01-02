@@ -61,7 +61,7 @@ export function History({ store, form }: { store: Store; form: (open: boolean) =
         <h2><span>{[dayName(d, today), dayText(d)].filter(Boolean).join(' ')}</span>{used > 0 && <span class="num">{formatBaht(used)}</span>}</h2>
         {l.map((e) => <button type="button" class="entry" key={e.id} onClick={() => { setMsg(null); setEditing(e.id); }}>
           <b>{nameOf(s, e)}</b><span class="meta">{[e.at.slice(11), 'via' in e && e.via === 'card' ? 'บัตร' : '', e.note].filter(Boolean).join(' · ')}</span>
-          <span class={'num' + (e.kind === 'income' || e.kind === 'save' ? ' gold' : '')}>{e.kind === 'income' ? '+' : ''}{formatBaht(e.amount)}</span></button>)}
+          <span class={'num' + (e.kind === 'income' || e.kind === 'save' ? ' gold' : '')}>{e.kind === 'income' ? '+' : e.kind === 'match' ? '= ' : ''}{formatBaht(e.amount)}</span></button>)}
       </section>; })}</div>}
     </main>
     {msg && <div class="toast"><Message text={msg.text} warn={!msg.receipt} undo={msg.receipt && undo} /></div>}
@@ -81,9 +81,9 @@ function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; fo
   const [busy, setBusy] = useState(false);
   const change = (o: Partial<typeof d>) => { setD((x) => ({ ...x, ...o })); setWarn(null); };
   const amount = parseBaht(d.amt) ?? 0;
-  const changed = amount > 0 && (amount !== e.amount || d.choice !== choice || d.at !== e.at || d.note.trim() !== (e.note ?? '') || ('via' in e && d.via !== e.via));
+  const changed = (amount > 0 || e.kind === 'match') && (amount !== e.amount || d.choice !== choice || d.at !== e.at || d.note.trim() !== (e.note ?? '') || ('via' in e && d.via !== e.via));
 
-  // หมวดที่เลิกใช้หรือบิลที่ลบไปแล้วยังเห็นได้เฉพาะรายการเดิมของมัน
+  // หมวดที่เลิกใช้หรือรายจ่ายรายเดือนที่ลบไปแล้วยังเห็นได้เฉพาะรายการเดิมของมัน
   const options = e.kind === 'bill' ? [...s.plans.values()].filter((p) => p.kind === 'bill' && (!p.deletedFrom || p.id === choice))
     : 'cat' in e ? [...s.cats.values()].filter((c) => c.kind === (e.kind === 'income' ? 'in' : 'pay') && (!c.off || c.id === choice)) : [];
 
@@ -97,7 +97,7 @@ function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; fo
     if (!changed) return;
     const base = { id: e.id, at: d.at, amount, note: d.note };
     const entry: EntryInput = e.kind === 'income' ? { ...base, kind: 'income', cat: d.choice } : e.kind === 'expense' ? { ...base, kind: 'expense', cat: d.choice, via: d.via }
-      : e.kind === 'bill' ? { ...base, kind: 'bill', plan: d.choice, via: d.via } : { ...base, kind: e.kind };
+      : e.kind === 'bill' ? { ...base, kind: 'bill', plan: d.choice, via: d.via } : e.kind === 'match' ? { ...base, kind: e.kind, of: e.of } : { ...base, kind: e.kind };
     const name = options.find((o) => o.id === d.choice)?.name ?? nameOf(s, e);
     void act({ do: 'editEntry', entry }, `แก้ ${name} ${formatBaht(amount)} แล้ว`);
   }
@@ -107,7 +107,7 @@ function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; fo
       <FormHead title={options.length ? 'แก้ไขรายการ' : nameOf(s, e)} close={() => close()} ok={changed && !busy} save={save}
         remove={{ label: 'ลบรายการนี้', act: () => void act({ do: 'removeEntry', id: e.id }, `ลบ ${nameOf(s, e)} ${formatBaht(e.amount)} แล้ว`) }} />
       <section class="band card">
-        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'ชำระบัตร' : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
+        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'ชำระบัตร' : e.kind === 'match' ? (e.of === 'card' ? 'ยอดบัตรที่ค้างจริง' : 'ยอดจริงในบัญชี') : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
         <Amount text={d.amt} gold={e.kind === 'income' || e.kind === 'save'} />
         <div class="foot">{warn ? <Message text={warn} warn /> : noting ? <NoteField note={d.note} set={(note) => change({ note })} close={() => setNoting(false)} />
           : <>{'via' in e && <Vias via={d.via} set={(via) => change({ via })} />}<span class="grow" /><WhenTool value={d.at} manual={d.at !== e.at} store={store} set={(at) => change({ at: at ?? e.at })} /><NoteTool note={d.note} open={() => setNoting(true)} /></>}</div>

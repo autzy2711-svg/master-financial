@@ -3,8 +3,10 @@ import type { Inbox, Waiting } from '../data/inbox';
 import type { Receipt, Store } from '../data/store';
 import { dayOf } from '../engine/dates';
 import { formatBaht } from '../engine/money';
+import { summarize } from '../engine/summary';
+import { CardActs, SaveActs } from './owed';
 import { C, Chip, dayName, dayText, errorText, Icon, Message, nameOf, newId } from './parts';
-import { catsOf, CatTiles, Clash, clashOf, DueTiles, type Make, NewCategory, slipRef } from './tiles';
+import { catsOf, CatTiles, Clash, clashOf, dueOf, type Make, NewCategory, slipRef } from './tiles';
 
 /** กันนิ้วที่แตะซ้ำไปโดนสลิปใบถัดไปที่เพิ่งขึ้นมา สั้นพอให้แตะรัวทีละใบได้ */
 const SETTLE_MS = 400;
@@ -24,7 +26,7 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
   /** จำเป็นรหัส ไม่ใช่ตำแหน่ง สลิปที่เพิ่งเข้ามาระหว่างเลือกจึงไม่แย่งใบที่กำลังจะแตะ */
   const [sel, setSel] = useState<readonly string[]>([]);
   const [manual, setManual] = useState(false);
-  const [due, setDue] = useState(false);
+  const [kind, setKind] = useState<'pay' | 'card' | 'save'>('pay');
   const [naming, setNaming] = useState(false);
   const [apart, setApart] = useState<readonly string[]>([]);
   const [msg, setMsg] = useState<Msg>(null);
@@ -39,7 +41,7 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
 
   const choose = (ids: readonly string[], byHand: boolean) => { setSel(ids); setManual(byHand && ids.length > 0); setBeat((n) => n + 1); };
   const toggle = (id: string) => { setMsg(null); choose(!manual ? [id] : on.has(id) ? sel.filter((x) => x !== id) : [...sel, id], true); };
-  const after = (m: Msg) => { setMsg(m); choose([], false); setDue(false); setNaming(false); since.current = performance.now(); };
+  const after = (m: Msg) => { setMsg(m); choose([], false); setKind('pay'); setNaming(false); since.current = performance.now(); };
 
   async function save(make: Make) {
     if (busy.current || dup || !picked.length || performance.now() - since.current < SETTLE_MS) return;
@@ -75,7 +77,8 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
 
   const said = msg && <Message text={msg.text} warn={!msg.done} undo={msg.done && undo} />;
   const warn = (text: string) => setMsg({ text }), wave = beat % 2 ? ' invite-a' : ' invite-b';
-  const first = !catsOf(state, 'pay').length, days = [...new Set(list.map((x) => dayOf(x.at)))];
+  const s = summarize(state, store.now), due = dueOf(s.bills), acting = { s, amount: total, wave, save: (m: Make) => void save(m) };
+  const first = !catsOf(state, 'pay').length && !due.length, days = [...new Set(list.map((x) => dayOf(x.at)))];
   return <div class="screen" hidden={hidden}><section class="main waiting">
     <div class="wait-head"><h1>สลิปรอ{list.length > 0 && <><span class="num">{list.length}</span>ใบ</>}</h1>
       {list.length > 0 && <span class="sum"><small>รวม</small><span class="num" style={{ fontSize: `${Math.min(23, Math.floor(150 / formatBaht(sum(list)).length))}px` }}>{formatBaht(sum(list))}</span></span>}
@@ -86,11 +89,11 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
       <section class="band pick">
         <div class="row picked">{said || <><b class="grow">{picked.length > 1 ? `เลือกไว้ ${picked.length} ใบ` : 'ใบที่เลือก'}</b><span class="num" data-picked>{formatBaht(total)}</span>
           <button type="button" class="square" aria-label="ไม่บันทึกใบที่เลือก" onClick={() => toss(picked)}><Icon name="trash" size={22} color={C.red} /></button></>}</div>
-        <div class="row kinds"><Chip on={!due} tap={() => { setDue(false); setNaming(false); setBeat((n) => n + 1); }}>จ่าย</Chip><Chip on={due} tap={() => { setDue(true); setNaming(false); setBeat((n) => n + 1); }}>บิล บัตร ออม</Chip></div>
+        <div class="row kinds">{([['pay', 'จ่าย'], ['card', 'ชำระบัตร'], ['save', 'ออม']] as const).map(([id, t]) => <Chip key={id} on={kind === id} tap={() => { setKind(id); setNaming(false); setBeat((n) => n + 1); }}>{t}</Chip>)}</div>
         {dup?.hit ? <Clash state={state} hit={dup.hit} today={today} leave={() => toss([dup.item])} other={() => setApart([...apart, dup.item.id])} />
-          : due ? <DueTiles store={store} via="bank" amount={total} wave={wave} settled={false} fill={() => {}} warn={warn} save={save} />
+          : kind === 'card' ? <CardActs {...acting} slip /> : kind === 'save' ? <SaveActs {...acting} />
             : naming || first ? <NewCategory store={store} kind="pay" first={first} close={() => setNaming(false)} warn={warn} />
-              : <CatTiles state={state} kind="pay" via="bank" wave={wave} save={save} add={() => { setMsg(null); setNaming(true); }} />}
+              : <CatTiles state={state} kind="pay" via="bank" wave={wave} save={save} add={() => { setMsg(null); setNaming(true); }} due={due} />}
       </section></>}
   </section></div>;
 }

@@ -36,6 +36,7 @@ class Oracle {
       const now = this.cycleAt(e.d) === this.cycle;
       switch (e.kind) {
         case 'income': bank += e.amount; break;
+        case 'match': if (e.via === 'bank') bank = e.amount; else card = e.amount; break;
         case 'cardpay': bank -= e.amount; card -= e.amount; break;
         case 'save': bank -= e.amount; if (now) saved += e.amount; break;
         case 'expense': if (e.via === 'bank') bank -= e.amount; else card += e.amount; if (now) spent += e.amount; if (e.d === this.day) today += e.amount; break;
@@ -75,10 +76,10 @@ it('สุ่มเพิ่ม แก้ ลบ ปิดบิล เปลี
     attempt({ do: 'addCategory', id: 'p', kind: 'pay', name: 'จ่าย' }); attempt({ do: 'addCategory', id: 'i', kind: 'in', name: 'รับ' });
     const entry = (eid: string) => {
       const bills = o.plans.filter((p) => p.kind === 'bill' && p.live);
-      const kind = pick(['income', 'expense', 'expense', 'expense', 'cardpay', 'save', ...(bills.length ? ['bill', 'bill'] : [])]);
+      const kind = pick(['income', 'expense', 'expense', 'expense', 'cardpay', 'save', 'match', ...(bills.length ? ['bill', 'bill'] : [])]);
       const d = r() < 0.7 ? o.day : int(o.day + 1), m = d === o.day ? int(minute + 1) : int(1440);
-      const amount = 1 + int(kind === 'income' ? 5_000_000 : 300_000);
-      return { id: eid, kind, d, m, amount, at: iso(d, m), via: pick(['bank', 'card']), cat: kind === 'income' ? 'i' : 'p', plan: bills.length ? pick(bills).id : '' };
+      const via = pick(['bank', 'card']), amount = kind === 'match' ? int(300_000) : 1 + int(kind === 'income' ? 5_000_000 : 300_000);
+      return { id: eid, kind, d, m, amount, at: iso(d, m), via, of: via, cat: kind === 'income' ? 'i' : 'p', plan: bills.length ? pick(bills).id : '' };
     };
     for (let step = 0; step < 150; step++) {
       if (r() < 0.35) { const k = 1 + int(r() < 0.15 ? 40 : 4); for (let i = 0; i < k; i++) o.tick(); minute = 0; } else minute = Math.min(1439, minute + int(200));
