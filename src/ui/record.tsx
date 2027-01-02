@@ -6,6 +6,7 @@ import { formatBaht, parseBaht } from '../engine/money';
 import type { Via } from '../engine/types';
 import { Amount, C, Chip, errorText, Heading, Icon, Keypad, Message, momentText, newId, NoteField, NoteTool, pressKey, typed, useLive, Vias, WhenTool } from './parts';
 import { catsOf, CatTiles, Clash, clashOf, DueTiles, type Make, NewCategory, slipRef } from './tiles';
+import { working } from './update';
 import { WaitList } from './waiting';
 
 type Mode = 'pay' | 'in' | 'due';
@@ -52,6 +53,8 @@ export function Record({ store, inbox, hidden, call }: { store: Store | null; in
   const toss = () => { if (!item) return; finish(item); setMsg({ text: `ไม่บันทึก ${formatBaht(item.amount)} บาท`, item }); };
 
   const leave = () => { load(undefined); setMsg(null); };
+  /** สลิปที่ยังไม่ได้แก้อะไรไม่นับเป็นงานค้าง เปิดใหม่ก็ขึ้นมาเอง */
+  useEffect(() => working('draft', naming || (item ? draft.amt !== typed(item.amount) || draft.at !== item.at || !!draft.note : draft !== FRESH && (amount > 0 || !!draft.note))));
 
   /** แตะหมวดแล้วลงบัญชีทันที ยอดบนจอล้างก่อน แตะซ้ำจึงไม่ลงซ้ำ ถ้าลงไม่สำเร็จยอดที่พิมพ์กลับมาครบ */
   async function save(make: Make) {

@@ -10,6 +10,7 @@ import { PlanPage } from './ui/plan';
 import { Record } from './ui/record';
 import { SettingsPage } from './ui/settings';
 import { SummaryPage } from './ui/summary';
+import { keepFresh, working } from './ui/update';
 import { fitViewport } from './ui/viewport';
 import './ui/styles.css';
 
@@ -29,6 +30,7 @@ function App() {
   const from = useRef<Tab>('summary');
   const [call, setCall] = useState(0);
   const open = useRef(false); open.current = !!forms[tab];
+  useEffect(() => working('form', Object.values(forms).some(Boolean)), [forms]);
 
   useEffect(() => {
     Store.open().then(setStore, (e) => { console.error(e); setBroken(true); });
@@ -78,13 +80,6 @@ function App() {
 fitViewport();
 render(<App />, document.getElementById('app')!);
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  // มีรุ่นใหม่และยังไม่ได้แตะอะไร = เปลี่ยนไปใช้เลย ถ้าเริ่มพิมพ์แล้วรอเปิดครั้งหน้า ยอดที่พิมพ์จะไม่หาย
-  let touched = false;
-  const had = !!navigator.serviceWorker.controller;
-  addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched) location.reload(); });
-  void navigator.serviceWorker.register('./sw.js').catch(console.error);
-}
+if (import.meta.env.PROD && 'serviceWorker' in navigator) keepFresh();
 // แป้นพิมพ์ของ iPhone เลื่อนหน้าขึ้น ปิดแล้วให้กลับที่เดิม
 addEventListener('focusout', () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); }, 50));
