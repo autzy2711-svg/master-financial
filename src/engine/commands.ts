@@ -209,7 +209,7 @@ const exact = (ref?: string) => !!ref && !ref.startsWith('text:'); // text: = �
 export function findDuplicate(s: State, slip: { ref?: string; amount: Satang; at: Moment }): { sure: boolean; entry: Entry } | null {
   let near: Entry | null = null;
   for (const e of s.entries.values()) {
-    if (e.kind === 'match') continue;
+    if (e.kind === 'match' || e.kind === 'swipe') continue; // รูดบัตรไม่มีสลิป
     if (slip.ref && e.ref === slip.ref) return { sure: true, entry: e };
     if (!(exact(slip.ref) && exact(e.ref)) && e.amount === slip.amount && isDay(dayOf(slip.at)) && minutesBetween(e.at, slip.at) <= 10) near ??= e;
   }

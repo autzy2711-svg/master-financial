@@ -9,6 +9,8 @@ export type Entry =
   | (EntryBase & { kind: 'expense'; cat: string; via: Via })
   | (EntryBase & { kind: 'bill'; plan: string; via: Via })
   | (EntryBase & { kind: 'cardpay' })
+  /** รูดบัตรที่อ่านจากแจ้งเตือน ไม่มีหมวด */
+  | (EntryBase & { kind: 'swipe' })
   | (EntryBase & { kind: 'save' })
   /** ยอดจริงจากธนาคาร ณ เวลานั้น ยอดของบัญชีหรือบัตรนับต่อจากตรงนี้ รายการที่เก่ากว่าจึงไม่ถูกหักซ้ำ */
   /** start = ตั้งยอดบัตรครั้งแรก ทั้งก้อนเป็นหนี้เดิม ไม่ใช่ยอดที่เพิ่งรูด */

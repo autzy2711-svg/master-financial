@@ -2,13 +2,11 @@ import { useState } from 'preact/hooks';
 import type { Receipt, Store } from '../data/store';
 import { addDays, cycleOf, cycleStarts, dayOf } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
-import { cycleReport, isSpending } from '../engine/summary';
+import { cycleReport, groupOf, isSpending } from '../engine/summary';
 import type { Entry, EntryInput } from '../engine/types';
 import { Amount, C, dayName, dayText, errorText, fitNum, FormHead, Heading, Icon, Keypad, Message, momentText, nameOf, NoteField, NoteTool, pressKey, tilesHeight, typed, useForm, useLive, Vias, WhenTool } from './parts';
 
 type Msg = { text: string; receipt?: Receipt } | null;
-
-const keyOf = (e: Entry) => (e.kind === 'expense' ? 'cat:' + e.cat : e.kind === 'bill' ? 'bill:' + e.plan : '');
 
 export function History({ store, form }: { store: Store; form: (open: boolean) => void }) {
   useLive(store);
@@ -28,7 +26,7 @@ export function History({ store, form }: { store: Store; form: (open: boolean) =
   const r = cycleReport(s, start, end);
   const filter = r.byCategory.some((c) => c.key === picked) ? picked : null;
   const days = new Map<string, Entry[]>();
-  for (const e of r.entries) if (!filter || keyOf(e) === filter) { const d = dayOf(e.at), l = days.get(d); if (l) l.push(e); else days.set(d, [e]); }
+  for (const e of r.entries) if (!filter || groupOf(e) === filter) { const d = dayOf(e.at), l = days.get(d); if (l) l.push(e); else days.set(d, [e]); }
   const go = (n: number) => { setBack(n); setPicked(null); setAll(false); setMsg(null); };
 
   async function undo() {
@@ -107,7 +105,7 @@ function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; fo
       <FormHead title={options.length ? 'แก้ไขรายการ' : nameOf(s, e)} close={() => close()} ok={changed && !busy} save={save}
         remove={{ label: 'ลบรายการนี้', act: () => void act({ do: 'removeEntry', id: e.id }, `ลบ ${nameOf(s, e)} ${formatBaht(e.amount)} แล้ว`) }} />
       <section class="band card">
-        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'จ่ายบัตร' : e.kind === 'match' ? (e.of === 'card' ? 'ยอดบัตรที่ค้างจริง' : 'ยอดจริงในบัญชี') : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
+        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'จ่ายบัตร' : e.kind === 'swipe' ? 'ยอดที่รูด' : e.kind === 'match' ? (e.of === 'card' ? 'ยอดบัตรที่ค้างจริง' : 'ยอดจริงในบัญชี') : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
         <Amount text={d.amt} gold={e.kind === 'income' || e.kind === 'save'} />
         <div class="foot">{warn ? <Message text={warn} warn /> : noting ? <NoteField note={d.note} set={(note) => change({ note })} close={() => setNoting(false)} />
           : <>{'via' in e && e.via === 'card' && <Vias via={d.via} set={(via) => change({ via })} />}<span class="grow" /><WhenTool value={d.at} manual={d.at !== e.at} store={store} set={(at) => change({ at: at ?? e.at })} /><NoteTool note={d.note} open={() => setNoting(true)} /></>}</div>

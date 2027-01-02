@@ -1,12 +1,14 @@
 import { DurableObject } from 'cloudflare:workers';
 
 /**
- * ตู้รับข้อมูลส่วนตัว: คำสั่งลัดบน iPhone ส่งเฉพาะยอดกับวันเวลาเข้ามา แอปมารับแล้วตู้ล้างค่าทิ้งทันที
- * เหลือแค่รหัสกันซ้ำที่ย้อนกลับเป็นยอดไม่ได้ ไม่รับรูป ชื่อ เลขบัญชี หรือข้อความจากสลิป
+ * ตู้รับข้อมูลส่วนตัว: คำสั่งลัดบน iPhone ส่งเฉพาะยอด วันเวลา และคำว่า card เมื่อเป็นการรูดบัตร แอปมารับแล้วตู้ล้างค่าทิ้งทันที
+ * เหลือแค่รหัสกันซ้ำที่ย้อนกลับเป็นยอดไม่ได้ ไม่รับรูป ชื่อ ชื่อร้าน เลขบัญชี เลขบัตร หรือข้อความจากสลิปและแจ้งเตือน
  */
 const DAY = 86_400_000, KEEP = 30 * DAY, FULL = 300;
 const APP = 'https://autzy2711-svg.github.io';
 const MAX = 999_999_999;
+/** รูดบัตรบอกด้วยคำนำหน้ารหัส ตารางเดิมจึงใช้ต่อได้เลย */
+const CARD = 'card:';
 
 export class Inbox extends DurableObject {
   constructor(ctx, env) {
@@ -22,7 +24,7 @@ export class Inbox extends DurableObject {
     this.sql.exec('INSERT INTO slip (id, amount, at, got) VALUES (?, ?, ?, ?)', id, amount, at, now);
     return 'new';
   }
-  list() { return this.sql.exec('SELECT id, amount, at FROM slip WHERE amount IS NOT NULL ORDER BY at, got').toArray(); }
+  list() { return this.sql.exec('SELECT id, amount, at FROM slip WHERE amount IS NOT NULL ORDER BY at, got').toArray().map((x) => (x.id.startsWith(CARD) ? { ...x, kind: 'card' } : x)); }
   done(ids) { for (const id of ids) this.sql.exec('UPDATE slip SET amount = NULL, at = NULL WHERE id = ?', id); }
 }
 
@@ -74,6 +76,13 @@ export default {
       try { if (text.length < 1000) body = JSON.parse(text); } catch { /* ไม่ใช่ JSON */ }
       const amount = amountOf(body?.amount);
       if (!amount) return json({ error: 'amount' }, 422);
+      const kind = String(body.kind ?? '').trim().toLowerCase();
+      if (kind === 'card') {
+        // ส่งทันทีที่รูด จึงใช้เวลาที่ได้รับ คำสั่งลัดทำงานซ้ำในไม่กี่วินาทีนับเป็นครั้งเดียว
+        const now = Date.now(), result = await box.put(CARD + await sign(env.KEY, `card|${amount}|${Math.floor(now / 10_000)}`), amount, thai(now));
+        return json({ result }, result === 'full' ? 507 : 200);
+      }
+      if (kind) return json({ error: 'kind' }, 422);
       const at = momentOf(body.at, Date.now());
       const result = await box.put(await sign(env.KEY, `slip|${amount}|${String(body.at ?? '').trim() || at}`), amount, at);
       return json({ result }, result === 'full' ? 507 : 200);

@@ -59,11 +59,11 @@ function InboxForm({ inbox, today, form, close }: { inbox: Inbox; today: string;
   return <div class="screen"><section class="main">
     <FormHead title="รับสลิปอัตโนมัติ" close={close} ok={!!text.trim() && !busy} save={save} />
     <form class="band card slim" onSubmit={(e) => { e.preventDefault(); void save(); }}><Heading text={inbox.linked ? 'เชื่อมแล้ว' : 'รหัสเชื่อมต่อ'} side={inbox.linked && inbox.checked ? `เช็กล่าสุด ${momentText(inbox.checked, today)}` : ''} />
-      {inbox.linked ? <div class="foot plain">สลิปใหม่จะขึ้นในหน้าบันทึก ให้แตะหมวด</div>
+      {inbox.linked ? <div class="foot plain">สลิปขึ้นในหน้าบันทึก ส่วนรูดบัตรลงให้เอง</div>
         : <input class="cat-name code" type="password" aria-label="รหัสเชื่อมต่อ" placeholder="แตะค้างแล้ววาง" autocomplete="off" enterkeyhint="done" value={text} onInput={(e) => { setText(e.currentTarget.value); setWarn(null); }} />}</form>
     <div class="preview">{(warn || busy) && <p class={warn ? 'amber' : 'hint'} role="status">{warn ?? 'กำลังเชื่อม'}</p>}
       {inbox.linked && <button type="button" class="retire" onClick={() => inbox.disconnect()}>เลิกเชื่อมต่อ</button>}
-      <p class="hint">รับเฉพาะยอดกับวันเวลาผ่านตู้ส่วนตัวของคุณ รูป ชื่อ และเลขบัญชีไม่ออกจากเครื่อง</p></div>
+      <p class="hint">รับเฉพาะยอด วันเวลา และคำว่าบัตร ผ่านตู้ส่วนตัวของคุณ รูป ชื่อ เลขบัญชี และเลขบัตรไม่ออกจากเครื่อง</p></div>
   </section></div>;
 }
 

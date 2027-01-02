@@ -2,7 +2,7 @@ import { isMoment, type Moment } from '../engine/dates';
 import { MAX_AMOUNT, type Satang } from '../engine/money';
 
 /** สลิปที่คำสั่งลัดอ่านยอดมาให้ รอผู้ใช้เลือกหมวด ยังไม่นับเป็นรายจ่าย */
-export interface Waiting { id: string; amount: Satang; at: Moment }
+export interface Waiting { id: string; amount: Satang; at: Moment; /** ยอดรูดบัตรจากแจ้งเตือน ลงให้เองโดยไม่ต้องเลือก */ kind?: 'card' }
 interface Saved { link: { url: string; key: string } | null; items: Waiting[]; /** รหัสที่เคยรับแล้ว กันรับซ้ำเมื่อแจ้งตู้ไม่สำเร็จ */ seen: string[]; checked: Moment | null }
 
 const NAME = 'slip-inbox', SEEN = 1000;
@@ -27,7 +27,10 @@ export class Inbox {
     this.saved = { ...NONE, ...old };
   }
 
-  get items(): readonly Waiting[] { return this.saved.items; }
+  /** สลิปที่รอผู้ใช้เลือก ไม่รวมยอดรูดบัตร */
+  get items(): readonly Waiting[] { return this.saved.items.filter((x) => x.kind !== 'card'); }
+  /** ยอดรูดบัตรที่ยังไม่ได้ลงบัญชี */
+  get swipes(): readonly Waiting[] { return this.saved.items.filter((x) => x.kind === 'card'); }
   get linked(): boolean { return !!this.saved.link; }
   get checked(): Moment | null { return this.saved.checked; }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -66,7 +69,7 @@ export class Inbox {
     if (!link) return false;
     const got = ((await this.ask(link, '/out')) as { items?: Waiting[] }).items ?? [];
     if (this.saved.link !== link) return false;
-    const seen = new Set(this.saved.seen), fresh = got.filter((x) => fine(x) && !seen.has(x.id)).map(({ id, amount, at }) => ({ id, amount, at }));
+    const seen = new Set(this.saved.seen), fresh = got.filter((x) => fine(x) && !seen.has(x.id)).map(({ id, amount, at, kind }): Waiting => (kind === 'card' ? { id, amount, at, kind } : { id, amount, at }));
     this.keep({ items: [...this.saved.items, ...fresh].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)), seen: [...this.saved.seen, ...fresh.map((x) => x.id)].slice(-SEEN), checked: this.now() });
     if (got.length) await this.ask(link, '/done', { ids: got.map((x) => x.id) });
     return true;

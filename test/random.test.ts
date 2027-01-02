@@ -38,6 +38,7 @@ class Oracle {
         case 'income': bank += e.amount; break;
         case 'match': if (e.via === 'bank') bank = e.amount; else card = e.amount; break;
         case 'cardpay': bank -= e.amount; card -= e.amount; break;
+        case 'swipe': card += e.amount; if (now) spent += e.amount; if (e.d === this.day) today += e.amount; break;
         case 'save': bank -= e.amount; if (now) saved += e.amount; break;
         case 'expense': if (e.via === 'bank') bank -= e.amount; else card += e.amount; if (now) spent += e.amount; if (e.d === this.day) today += e.amount; break;
         case 'bill': {
@@ -57,7 +58,7 @@ class Oracle {
       if (i < from) { if (e.kind === 'cardpay' && now) give = give > e.amount ? give - e.amount : 0; return; }
       if (i === from) { debt = e.amount; return; }
       if (e.kind === 'match' && e.via === 'card') { const up = e.amount - debt; debt = e.amount; if (now) neu = Math.max(0, neu + up); }
-      else if ((e.kind === 'expense' || e.kind === 'bill') && e.via === 'card') { debt += e.amount; if (now) neu += e.amount; }
+      else if (e.kind === 'swipe' || ((e.kind === 'expense' || e.kind === 'bill') && e.via === 'card')) { debt += e.amount; if (now) neu += e.amount; }
       else if (e.kind === 'cardpay') { if (now) { const x = Math.max(0, Math.min(give, e.amount, debt - neu)); give -= x; neu = Math.max(0, neu - (e.amount - x)); } debt -= e.amount; }
     });
     const reserve = from < 0 ? card : Math.min(neu, debt) + Math.min(give, debt - Math.min(neu, debt));
@@ -89,7 +90,7 @@ it('สุ่มเพิ่ม แก้ ลบ ปิดบิล เปลี
     attempt({ do: 'addCategory', id: 'p', kind: 'pay', name: 'จ่าย' }); attempt({ do: 'addCategory', id: 'i', kind: 'in', name: 'รับ' });
     const entry = (eid: string) => {
       const bills = o.plans.filter((p) => p.kind === 'bill' && p.live);
-      const kind = pick(['income', 'expense', 'expense', 'expense', 'cardpay', 'save', 'match', ...(bills.length ? ['bill', 'bill'] : [])]);
+      const kind = pick(['income', 'expense', 'expense', 'expense', 'cardpay', 'save', 'match', 'swipe', ...(bills.length ? ['bill', 'bill'] : [])]);
       const d = r() < 0.7 ? o.day : int(o.day + 1), m = d === o.day ? int(minute + 1) : int(1440);
       const via = pick(['bank', 'card']), amount = kind === 'match' ? int(300_000) : 1 + int(kind === 'income' ? 5_000_000 : 300_000);
       return { id: eid, kind, d, m, amount, at: iso(d, m), via, of: via, ...(kind === 'match' && via === 'card' && r() < 0.5 ? { start: true } : {}), cat: kind === 'income' ? 'i' : 'p', plan: bills.length ? pick(bills).id : '' };

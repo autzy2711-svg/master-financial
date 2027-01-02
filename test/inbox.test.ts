@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Inbox, parseLink, type Waiting } from '../src/data/inbox';
+import { takeSwipes } from '../src/data/swipes';
+import { findDuplicate } from '../src/engine/commands';
+import { B, Bench } from './helpers';
 
 const NOW = '2027-01-02T09:00', LINK = 'https://box.example.workers.dev/#abcdefgh12345678';
 const slip = (id: string, amount = 24000, at = '2027-01-02T08:30'): Waiting => ({ id, amount, at });
@@ -50,5 +53,15 @@ describe('ตู้รับสลิป', () => {
     t.srv.offline = true; expect(await b.sync()).toBe(false);
     b.remove('a'); b.restore(slip('a')); b.restore(slip('a')); expect(b.items.length).toBe(1);
     b.disconnect(); expect([b.linked, b.items.length]).toEqual([false, 1]);
+  });
+  it('รูดบัตรลงให้เองครั้งเดียว ไม่ขึ้นเป็นสลิปรอ ปิดแอปกลางทางไม่ลงซ้ำ', async () => {
+    const t = setup([{ ...slip('card:1', 12300), kind: 'card' }, slip('a', 12300), { ...slip('card:2', 5000, '2027-01-02T09:01'), kind: 'card' }]), b = t.open(), k = await Bench.start('2027-01-02T08:00');
+    await k.add({ kind: 'match', of: 'card', start: true, amount: B(1000) }); k.go(NOW);
+    await b.connect(LINK); expect([b.items.map((x) => x.id), b.swipes.length]).toEqual([['a'], 2]);
+    const crashed = t.open(); await Promise.all([takeSwipes(k.store, b)]); await takeSwipes(k.store, crashed);
+    expect([b.items.length, b.swipes.length, k.sum.cardDebt, k.sum.card.fresh, k.sum.spentToday, k.sum.spent]).toEqual([1, 0, B(1173), B(173), B(173), B(173)]);
+    expect(findDuplicate(k.store.state, { amount: 12300, at: '2027-01-02T08:30' })).toBeNull(); // สลิปยอดเท่ากันไม่ถือว่าซ้ำกับการรูด
+    k.go('2027-01-02T10:00'); await k.add({ kind: 'match', of: 'card', amount: B(1200) }); await k.add({ kind: 'swipe', amount: B(16), at: '2027-01-02T09:30' });
+    expect(k.sum.cardDebt).toBe(B(1200)); // มาช้ากว่าการอัปเดตยอด รวมอยู่ในยอดจริงแล้ว
   });
 });

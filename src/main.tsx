@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Inbox } from './data/inbox';
 import { Store } from './data/store';
+import { takeSwipes } from './data/swipes';
 import { thaiMoment } from './engine/dates';
 import { History } from './ui/history';
 import { C, Icon } from './ui/parts';
@@ -48,6 +49,9 @@ function App() {
     look(); document.addEventListener('visibilitychange', look); addEventListener('online', look);
     return () => { timers.forEach(clearTimeout); off(); document.removeEventListener('visibilitychange', look); removeEventListener('online', look); };
   }, []);
+
+  const taking = useRef(false);
+  useEffect(() => { if (store && inbox.swipes.length && !taking.current) { taking.current = true; void takeSwipes(store, inbox).finally(() => { taking.current = false; }); } });
 
   if (broken) return <div class="screen"><div class="empty" style={{ padding: '0 32px', textAlign: 'center' }}><Icon name="warn" size={64} color={C.amber} />เปิดที่เก็บข้อมูลในเครื่องไม่ได้ ปิดแอปแล้วเปิดใหม่ ถ้าใช้โหมดส่วนตัวให้เปลี่ยนเป็นโหมดปกติ</div></div>;
 

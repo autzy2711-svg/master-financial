@@ -2,10 +2,10 @@ import type { ComponentChildren } from 'preact';
 import type { Satang } from '../engine/money';
 import { formatBaht } from '../engine/money';
 import { dayOf, daysBetween } from '../engine/dates';
-import type { Summary } from '../engine/summary';
-import type { State } from '../engine/types';
+import { byTime, type Summary } from '../engine/summary';
+import type { Entry, State } from '../engine/types';
 import { ChipArt, Dust, WaveArt } from './cardart';
-import { Amount, Bar, C, fitNum, grouped, Icon, typed } from './parts';
+import { Amount, Bar, C, fitNum, grouped, Icon, momentText, typed } from './parts';
 import type { Make } from './tiles';
 
 /** พิมพ์ยอดแล้วแตะครั้งเดียวจบ ปุ่มบอกผลล่วงหน้าเสมอ */
@@ -52,6 +52,13 @@ function checkedAgo(state: State, today: string): number {
   return last ? daysBetween(dayOf(last), today) : 0;
 }
 
+/** ยอดรูดล่าสุดที่เข้ามาเอง ใช้ดูว่าแจ้งเตือนยังส่งมาครบไหม */
+function lastSwipe(state: State, today: string): string {
+  let last: Entry | undefined;
+  for (const e of state.entries.values()) if (e.kind === 'swipe' && (!last || byTime(last, e) < 0)) last = e;
+  return last ? `รูดล่าสุด ${formatBaht(last.amount)} ${momentText(last.at, today)}` : 'ไม่ต้องบันทึก';
+}
+
 const Node = ({ n, on, ok }: { n: number; on?: boolean; ok?: boolean }) => <span class={'node num' + (on ? ' on' : '')}>{ok ? <Icon name="tick" size={20} color={C.teal} /> : n}</span>;
 
 /** slip = สลิปที่กำลังจะลงเป็นการจ่ายบัตร, waiting = จำนวนสลิปที่ยังไม่ได้เลือก */
@@ -61,7 +68,7 @@ export function CardSteps({ state, s, slip, waiting, ask, pay, pick }: { state: 
   const list: [string, string, (() => void) | false, boolean?][] = [
     ['ตั้งยอดบัตร', ready ? 'ตั้งแล้ว' : 'ครั้งเดียว ดูจาก K PLUS', !ready && (() => ask('set')), ready],
     ['เดือนนี้จะจ่ายเท่าไร', plan === null ? (ready && !old ? 'ยังไม่มีหนี้เดิม' : 'กันเงินไว้ให้ก่อน') : due ? `กันไว้ ${formatBaht(due)}` : plan ? 'จ่ายครบแล้ว' : 'เดือนนี้ไม่จ่าย', ready && (old > 0 || plan !== null) && (() => ask('plan')), plan !== null],
-    ['รูดใช้ตามปกติ', 'ไม่ต้องบันทึก', false],
+    ['รูดใช้ตามปกติ', lastSwipe(state, s.today), false],
     ['อัปเดตยอด', over && ready ? 'สลิปมากกว่ายอดในแอป อัปเดตก่อน' : !ready ? 'ดูยอดล่าสุดจาก K PLUS' : ago > STALE_DAYS ? `ไม่ได้เช็ก ${ago} วัน` : ago > 1 ? `เช็กเมื่อ ${ago} วันก่อน` : ago ? 'เช็กเมื่อวาน' : 'เช็กแล้ววันนี้', ready && (() => ask('fix'))],
     slip !== null ? [`จ่ายบัตร ${formatBaht(slip)}`, over || !ready ? 'เจอสลิปแล้ว' : 'เจอสลิปแล้ว แตะเพื่อบันทึก', ready && !over && pay] : ['จ่ายบัตร', waiting ? `มีสลิปรอ ${waiting} ใบ แตะเพื่อเลือก` : 'โอนแล้วสลิปขึ้นตรงนี้', ready && (waiting ? pick : s.cardDebt > 0 && (() => ask('pay')))],
   ];

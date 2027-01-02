@@ -14,6 +14,11 @@ is('ส่งซ้ำไม่ลงซ้ำ', await put(one), [200, 'seen']);
 is('ปี พ.ศ. ใช้ได้', await put({ amount: 85, at: th.replace(/^\d+/, (y) => +y + 543) }), [200, 'new']);
 is('ในตู้มีแค่ยอดกับวันเวลา', (await list()).map(({ id, ...x }) => x).sort((a, b) => a.amount - b.amount), [{ amount: 8500, at: th.slice(0, 16) }, { amount: 124050, at: th.slice(0, 16) }]);
 for (const a of ['', '0.00', 'abc', '12,40.00', '-5', '99,999,999.00', null]) is('ไม่รับยอด ' + a, (await put({ amount: a, at: one.at }))[0], 422);
+// เริ่มต้นช่วง 10 วินาทีใหม่ กันทดสอบคร่อมรอยต่อ
+await new Promise((r) => setTimeout(r, 10_050 - (Date.now() % 10_000)));
+const swipe = { amount: '123.00', kind: 'Card ' };
+is('รูดบัตร', [await put(swipe), await put(swipe), await put({ amount: '123.00', kind: 'other' })], [[200, 'new'], [200, 'seen'], [422, null]].map(([a, b]) => [a, b ?? undefined]));
+is('แยกรูดบัตรออกจากสลิป ไม่มีข้อมูลอื่น', (await list()).filter((x) => x.kind).map(({ id, at, ...x }) => x), [{ amount: 12300, kind: 'card' }]);
 is('ไม่ใช่ JSON', (await put('hello'))[0], 422);
 is('ลิงก์ผิด', (await put(one, `${base}/in/${'0'.repeat(40)}`))[0], 403);
 is('อ่านโดยไม่มีกุญแจไม่ได้', (await fetch(base + '/out')).status, 403);

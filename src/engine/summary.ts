@@ -4,7 +4,7 @@ import type { Entry, Plan, State, Via } from './types';
 
 export interface PlanLine { id: string; name: string; pct: boolean; value: number; /** ยอดตามแผนของรอบนี้ */ amount: Satang; /** รายการ % ที่ยังไม่มีรายได้ให้คิด */ waiting: boolean }
 export interface BillLine extends PlanLine { /** ยังกันอยู่ รวมที่ค้างจากรอบก่อน */ held: Satang; carried: Satang; closed: boolean }
-export interface CategoryTotal { key: string; name: string; kind: 'cat' | 'bill'; amount: Satang; count: number }
+export interface CategoryTotal { key: string; name: string; kind: 'cat' | 'bill' | 'swipe'; amount: Satang; count: number }
 
 export interface CardSplit {
   /** ตั้งยอดบัตรแล้ว ยังไม่ตั้ง = แยกหนี้เดิมไม่ได้ จึงกันเงินทั้งก้อน */ ready: boolean;
@@ -23,7 +23,9 @@ export interface Summary {
   bills: BillLine[]; goals: PlanLine[];
 }
 
-export const isSpending = (e: Entry): boolean => e.kind === 'expense' || e.kind === 'bill';
+export const isSpending = (e: Entry): boolean => e.kind === 'expense' || e.kind === 'bill' || e.kind === 'swipe';
+/** ทำให้ยอดค้างบัตรเพิ่ม */
+export const onCard = (e: Entry): boolean => e.kind === 'swipe' || ('via' in e && e.via === 'card');
 export const byTime = (a: Entry, b: Entry): number => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq);
 
 /** ครั้งล่าสุดที่ผู้ใช้บอกยอดจริงของบัญชีหรือบัตร */
@@ -44,7 +46,7 @@ export const bankOf = (s: State): Satang => balance(s, 'bank', s.settings.openin
   e.kind === 'income' ? e.amount : e.kind === 'cardpay' || e.kind === 'save' || ('via' in e && e.via === 'bank') ? -e.amount : 0);
 
 export const cardDebtOf = (s: State): Satang => balance(s, 'card', s.settings.openingCard, (e) =>
-  e.kind === 'cardpay' ? -e.amount : 'via' in e && e.via === 'card' ? e.amount : 0);
+  e.kind === 'cardpay' ? -e.amount : onCard(e) ? e.amount : 0);
 
 export const cardStart = (s: State): Entry | undefined => {
   let last: Entry | undefined;
@@ -59,7 +61,7 @@ export const cardStart = (s: State): Entry | undefined => {
 export function splitCard(s: State, start: Day): CardSplit {
   const first = cardStart(s), plan = s.settings.cardPlan?.cycle === start ? s.settings.cardPlan.amount : null;
   let old = 0, fresh = 0, due = plan ?? 0, paid = 0, opened = false;
-  const moves = [...s.entries.values()].filter((e) => e.kind === 'cardpay' || ('via' in e && e.via === 'card') || (e.kind === 'match' && e.of === 'card')).sort(byTime);
+  const moves = [...s.entries.values()].filter((e) => e.kind === 'cardpay' || onCard(e) || (e.kind === 'match' && e.of === 'card')).sort(byTime);
   if (!first) { const debt = cardDebtOf(s); return { ready: false, old: debt, fresh: 0, plan: null, due: 0, paid: 0, held: debt }; }
   for (const e of moves) {
     const now = dayOf(e.at) >= start;
@@ -128,7 +130,7 @@ export function summarize(s: State, now: Moment, waiting: readonly { at: Moment;
     if (e.kind === 'income') { const c = cycleOf(starts, d); income.set(c, (income.get(c) ?? 0) + e.amount); }
     else if (e.kind === 'bill') { const l = pays.get(e.plan); if (l) l.push(e); else pays.set(e.plan, [e]); }
     else if (e.kind === 'save' && d >= start) saved += e.amount;
-    else if (e.kind === 'expense' && d === today) spentToday += e.amount;
+    else if ((e.kind === 'expense' || e.kind === 'swipe') && d === today) spentToday += e.amount;
   }
   const incomeOf = (c: Day) => income.get(c) ?? 0;
 
@@ -161,6 +163,9 @@ export function summarize(s: State, now: Moment, waiting: readonly { at: Moment;
   };
 }
 
+/** กลุ่มในประวัติ ว่าง = ไม่ใช่รายจ่าย */
+export const groupOf = (e: Entry): string => (e.kind === 'expense' ? 'cat:' + e.cat : e.kind === 'bill' ? 'bill:' + e.plan : e.kind === 'swipe' ? 'swipe' : '');
+
 export interface CycleReport { income: Satang; spent: Satang; saved: Satang; entries: Entry[]; byCategory: CategoryTotal[] }
 
 /** รายการและยอดแยกหมวดของช่วงวันหนึ่ง ใหม่สุดก่อน */
@@ -171,10 +176,10 @@ export function cycleReport(s: State, start: Day, end: Day): CycleReport {
   for (const e of entries) {
     if (e.kind === 'income') income += e.amount;
     else if (e.kind === 'save') saved += e.amount;
-    else if (e.kind === 'expense' || e.kind === 'bill') {
+    else if (e.kind === 'expense' || e.kind === 'bill' || e.kind === 'swipe') {
       spent += e.amount;
-      const key = e.kind === 'bill' ? 'bill:' + e.plan : 'cat:' + e.cat;
-      const g = groups.get(key) ?? { key, kind: e.kind === 'bill' ? 'bill' : 'cat', name: (e.kind === 'bill' ? s.plans.get(e.plan) : s.cats.get(e.cat))!.name, amount: 0, count: 0 };
+      const key = groupOf(e);
+      const g = groups.get(key) ?? { key, kind: e.kind === 'expense' ? 'cat' : e.kind, name: e.kind === 'swipe' ? 'รูดบัตร' : (e.kind === 'bill' ? s.plans.get(e.plan) : s.cats.get(e.cat))!.name, amount: 0, count: 0 };
       g.amount += e.amount; g.count++;
       groups.set(key, g);
     }
