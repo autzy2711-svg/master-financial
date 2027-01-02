@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import type { Waiting } from '../data/inbox';
 import type { Store } from '../data/store';
 import { formatBaht } from '../engine/money';
 import { summarize } from '../engine/summary';
@@ -7,7 +8,7 @@ import { Bar, C, fitNum, Heading, Icon, useLive } from './parts';
 /** เลขที่มีเครื่องหมายลบนำหน้าเท่านั้นที่เป็นสีแดง */
 const minus = (v: number) => (v < 0 ? ' red' : '');
 
-export function SummaryPage({ store, go }: { store: Store; go: (tab: 'plan' | 'history' | 'settings') => void }) {
+export function SummaryPage({ store, slips, go, pick }: { store: Store; slips: readonly Waiting[]; go: (tab: 'plan' | 'history' | 'settings') => void; pick: () => void }) {
   useLive(store);
   const [why, setWhy] = useState(false);
   const s = summarize(store.state, store.now), { daysLeft } = s.cycle;
@@ -29,6 +30,7 @@ export function SummaryPage({ store, go }: { store: Store; go: (tab: 'plan' | 'h
         <Bar part={s.spentToday} of={s.budgetToday} tone={s.overToday ? 'amber' : ''} />
         <div class="ends"><b role="status">{s.overToday ? `เกินงบวันนี้ ${formatBaht(s.overToday)}` : `ใช้ไป ${formatBaht(s.spentToday)} จาก ${formatBaht(s.budgetToday)}`}</b><span>{daysLeft === 1 ? 'วันสุดท้ายของรอบ' : `อีก ${daysLeft} วัน`}</span></div>
         {s.shortfall > 0 && <div class="short amber">เงินไม่พอตามแผน ขาด {formatBaht(s.shortfall)}</div>}
+        {slips.length > 0 && <button type="button" class="unsorted" onClick={pick}><span class="grow">ยังไม่หักสลิปรอ {slips.length} ใบ</span><span class="num">{formatBaht(slips.reduce((a, x) => a + x.amount, 0))}</span>{chevron}</button>}
         {why && <div class="sums">{rows.map(([t, v, strong]) => <div key={t} class={strong ? 'strong' : ''}><span>{t}</span><span class={'num' + minus(v)}>{formatBaht(v)}</span></div>)}</div>}
         {blank ? <button type="button" class="why start" onClick={() => go('settings')}>ใส่ยอดบัญชีตอนเริ่มใช้ก่อน</button>
           : <button type="button" class="why" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? 'ซ่อนที่มา' : 'ยอดนี้มาจากไหน'}</button>}

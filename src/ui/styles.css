@@ -71,7 +71,6 @@ svg { flex: none; display: block; }
 .foot .note { text-align: right; padding-right: 8px; font-size: 16px; color: var(--sec); white-space: nowrap; }
 .tool { position: relative; overflow: hidden; }
 .tool input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: 16px; }
-.tool input[type=file] { font-size: 0; cursor: pointer; }
 .noting { flex: 1; min-width: 0; display: flex; align-items: center; } .noting input { flex: 1; min-width: 0; height: 44px; font-size: 17px; } .noting button { height: 44px; padding: 0 8px; font-size: 16px; font-weight: 600; color: var(--teal); }
 .noting input, .card-name, .cat-name { border: 0; outline: 0; padding: 0; background: none; color: var(--text); font-family: inherit; -webkit-user-select: text; user-select: text; border-radius: 0; }
 .card-name { flex: none; height: 50px; padding-bottom: 14px; border-bottom: 1px solid var(--hair); font-size: 22px; font-weight: 600; }
@@ -170,16 +169,19 @@ input::placeholder { color: var(--muted); opacity: .75; }
 .preview { flex: none; padding: 0 16px; font-size: 16px; line-height: 1.8; } .preview > div { display: flex; justify-content: space-between; color: var(--sec); } .preview p { margin: 0; } .hint { font-size: 15px; color: var(--muted); }
 .retire { height: 48px; font-size: 17px; font-weight: 600; }
 
-/* สลิป */
-.slip-band { flex: 1; min-height: 0; padding: 10px 0 12px; display: flex; gap: 14px; }
-.thumb { flex: none; width: 126px; min-height: 0; display: flex; } .thumb img { width: 100%; height: 100%; object-fit: contain; object-position: left center; }
-.slip-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; } .slip-side .num { line-height: 1; letter-spacing: -.015em; }
-.slip-note { font-size: 16px; line-height: 1.35; text-align: right; min-height: 20px; color: var(--sec); } .slip-note.amber { color: var(--amber); }
+/* สลิปรอ */
+.main.waiting { gap: 10px; }
+.wait-head { flex: none; height: 64px; display: flex; align-items: center; gap: 6px; white-space: nowrap; } .wait-head h1 { flex: 1; display: flex; align-items: center; gap: 12px; font-size: 30px; line-height: 1; } .wait-head h1 .num { font-size: 60px; }
+.wait-head .sum { display: flex; align-items: baseline; gap: 6px; } .wait-head .sum .num { font-size: 23px; color: var(--sec); } .wait-head small { font-size: 15px; color: var(--muted); } .wait-head .square { margin-right: -10px; }
+.slips { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; } .slips::-webkit-scrollbar { display: none; }
+.slips section { flex: none; display: flex; flex-direction: column; gap: 4px; } .slips h2 { height: 34px; display: flex; align-items: center; font-size: 17px; color: var(--sec); }
+.slip { width: 100%; height: 54px; padding: 0 14px 0 8px; border-radius: 10px; display: flex; align-items: center; gap: 12px; text-align: left; color: var(--sec); } .slip .num { font-size: 27px; } .slip .time { flex: 1; font-size: 19px; } .slip[aria-pressed=true] { background: var(--live); color: var(--text); }
+.pick { flex: none; padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 6px; } .pick .picked { height: 44px; gap: 10px; } .picked b { font-size: 17px; font-weight: 600; color: var(--sec); } .picked > .num { font-size: 30px; } .pick .square { margin-right: -6px; } .pick .kinds { gap: 2px; margin-left: -4px; }
+.finished { padding: 0; gap: 14px; font-size: 19px; font-weight: 600; color: var(--text); } .waiting > .message { flex: none; }
+.unsorted { height: 52px; border-top: 1px solid var(--hair); display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; text-align: left; } .unsorted .num { font-size: 23px; }
 .clash { flex: none; height: 132px; display: flex; flex-direction: column; justify-content: center; gap: 10px; } .clash .row { gap: 12px; }
 .clash b { display: block; font-size: 17px; font-weight: 600; } .clash small { font-size: 15px; color: var(--sec); } .clash .num { font-size: 28px; } .clash .btn { height: 52px; }
-.zoom .sec { font-size: 15px; color: var(--sec); }
-.zoom-image { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; justify-content: center; align-items: flex-start; } .zoom-image img { width: 100%; height: auto; touch-action: pan-x pan-y pinch-zoom; }
 
 /* จอเตี้ย: ย่อแป้นและช่องหมวด ให้ยอดเงินยังมีที่ */
 @media (max-height: 760px) { .key { height: 44px; } .tiles { height: 108px !important; } .tiles .tile { height: 50px; } }
-@media (max-width: 400px) { .foot .square { width: 38px; } .foot .chip { padding: 0 11px; } }
+@media (max-width: 400px) { .foot .square { width: 38px; } .foot .chip { padding: 0 11px; } .wait-head h1 { gap: 8px; font-size: 24px; } .wait-head h1 .num { font-size: 48px; } .wait-head small { display: none; } }
