@@ -27,7 +27,7 @@ function App() {
   const [forms, setForms] = useState<{ [T in Tab]?: boolean }>({});
   const [turns, setTurns] = useState<{ [T in Tab]?: number }>({});
   const from = useRef<Tab>('summary');
-  const [call, setCall] = useState(0);
+  const [call, setCall] = useState(0), [card, setCard] = useState(0);
   const open = useRef(false); open.current = !!forms[tab];
   useEffect(() => working('form', Object.values(forms).some(Boolean)), [forms]);
 
@@ -66,10 +66,10 @@ function App() {
   };
   return <div class="screen with-nav">
     <div class="edge" />
-    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} inbox={inbox} hidden={tab !== 'record'} call={call} />
+    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} inbox={inbox} hidden={tab !== 'record'} call={call} card={card} />
       {page('history', (form) => <History store={store!} form={form} />)}
       {page('plan', (form) => <PlanPage store={store!} form={form} />)}
-      {page('summary', (form) => <SummaryPage store={store!} form={form} slips={inbox.items} go={go} pick={() => { setTab('record'); setCall((n) => n + 1); }} />)}
+      {page('summary', (form) => <SummaryPage store={store!} form={form} slips={inbox.items} go={go} pick={() => { setTab('record'); setCall((n) => n + 1); }} card={() => { setTab('record'); setCard((n) => n + 1); }} />)}
       {page('settings', (form) => <SettingsPage store={store!} inbox={inbox} form={form} back={() => setTab(from.current)} />)}</div>
     <button type="button" class="square gear" aria-label="ตั้งค่า" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon name="gear" size={26} color={tab === 'settings' ? C.teal : C.sec} /></button>
     <nav class={'nav' + (tab === 'record' || forms[tab] ? ' over-keys' : '')}>{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>

@@ -9,7 +9,7 @@ import type { State } from '../engine/types';
 import { Amount, C, Chip, dayText, focusOnce, FormHead, Heading, Icon, Keypad, Message, momentText, newId, pressKey, typed, useForm, useLive, useRun } from './parts';
 
 type CatKind = 'pay' | 'in';
-type View = { of: 'inbox' } | { of: 'day' } | { of: 'bank' } | { of: 'card' } | { of: 'cat'; id: string | null; kind: CatKind };
+type View = { of: 'inbox' } | { of: 'day' } | { of: 'bank' } | { of: 'cat'; id: string | null; kind: CatKind };
 interface Sub { store: Store; form: (open: boolean) => void; run: ReturnType<typeof useRun>['run']; close: () => void }
 
 /** วันสุดท้ายของรอบนี้และวันแรกของรอบใหม่ คิดจากกฎเดียวกับที่ใช้คำนวณเงิน */
@@ -28,7 +28,7 @@ export function SettingsPage({ store, inbox, form, back }: { store: Store; inbox
   if (view?.of === 'inbox') return <InboxForm inbox={inbox} today={dayOf(store.now)} form={form} close={sub.close} />;
   if (view?.of === 'day') return <DayForm {...sub} />;
   if (view?.of === 'cat') return <CatForm {...sub} id={view.id} kind={view.kind} />;
-  if (view) return <OpeningForm {...sub} of={view.of} />;
+  if (view) return <OpeningForm {...sub} />;
 
   const open = (v: View) => () => { clear(); setView(v); };
   const row = (v: View, name: string, val: string | number) => <button type="button" class="link option" onClick={open(v)}><span class="grow">{name}</span><span class="num">{val}</span><Icon name="chevron" size={16} color={C.muted} /></button>;
@@ -42,7 +42,7 @@ export function SettingsPage({ store, inbox, form, back }: { store: Store; inbox
       <section class="band card cats"><div class="row"><h2 class="heading grow">หมวด</h2><Chip on={kind === 'pay'} tap={() => setKind('pay')}>รายจ่าย</Chip><Chip on={kind === 'in'} tap={() => setKind('in')}>รายรับ</Chip></div>
         <div class="grid">{cats.filter((c) => !c.off).map(tile)}<button type="button" class="tile new" aria-label="หมวดใหม่" onClick={open({ of: 'cat', id: null, kind })}><Icon name="add" size={22} color={C.teal} /></button></div>
         {off.length > 0 && <div class="gone"><div class="muted">เลิกใช้แล้ว</div><div class="grid">{off.map(tile)}</div></div>}</section>
-      <section class="links">{row({ of: 'day' }, 'เริ่มรอบทุกวันที่', s.settings.rules.at(-1)!.day)}{row({ of: 'bank' }, 'ยอดบัญชีตอนเริ่มใช้', formatBaht(s.settings.openingBank))}{row({ of: 'card' }, 'ยอดบัตรค้างตอนเริ่มใช้', formatBaht(s.settings.openingCard))}{row({ of: 'inbox' }, 'รับสลิปอัตโนมัติ', inbox.linked ? 'เปิด' : 'ปิด')}</section>
+      <section class="links">{row({ of: 'day' }, 'เริ่มรอบทุกวันที่', s.settings.rules.at(-1)!.day)}{row({ of: 'bank' }, 'ยอดบัญชีตอนเริ่มใช้', formatBaht(s.settings.openingBank))}{row({ of: 'inbox' }, 'รับสลิปอัตโนมัติ', inbox.linked ? 'เปิด' : 'ปิด')}</section>
     </main>
     {toast}
   </div>;
@@ -83,20 +83,20 @@ function DayForm({ store, form, run, close }: Sub) {
   </section></div>;
 }
 
-function OpeningForm({ store, form, run, close, of }: Sub & { of: 'bank' | 'card' }) {
+function OpeningForm({ store, form, run, close }: Sub) {
   useForm(form);
-  const { openingBank, openingCard } = store.state.settings, was = of === 'bank' ? openingBank : openingCard;
+  const { openingBank: was, openingCard } = store.state.settings;
   const [amt, setAmt] = useState(typed(was));
   const [warn, setWarn] = useState<string | null>(null);
   const value = parseBaht(amt) ?? 0;
   const save = async () => {
-    const bad = await run({ do: 'setOpening', bank: of === 'bank' ? value : openingBank, card: of === 'card' ? value : openingCard }, 'แก้ยอดตั้งต้นแล้ว');
+    const bad = await run({ do: 'setOpening', bank: value, card: openingCard }, 'แก้ยอดตั้งต้นแล้ว');
     if (bad) setWarn(bad); else close();
   };
   return <div class="screen"><section class="main">
     <FormHead title="ยอดตอนเริ่มใช้" close={close} ok={value !== was} save={save} />
-    <section class="band card"><Heading text={of === 'bank' ? 'ยอดบัญชีตอนเริ่มใช้' : 'ยอดบัตรค้างตอนเริ่มใช้'} /><Amount text={amt} />
-      <div class="foot plain">{warn ? <Message text={warn} warn /> : lastMatch(store.state, of) ? 'ปรับยอดให้ตรงไปแล้ว ค่านี้ไม่เปลี่ยนยอดตอนนี้' : `ยอดก่อนเริ่มลงรายการในแอป (${dayText(store.state.settings.openedOn)})`}</div></section>
+    <section class="band card"><Heading text="ยอดบัญชีตอนเริ่มใช้" /><Amount text={amt} />
+      <div class="foot plain">{warn ? <Message text={warn} warn /> : lastMatch(store.state, 'bank') ? 'ปรับยอดให้ตรงไปแล้ว ค่านี้ไม่เปลี่ยนยอดตอนนี้' : `ยอดก่อนเริ่มลงรายการในแอป (${dayText(store.state.settings.openedOn)})`}</div></section>
   </section><Keypad press={(k) => { setAmt((a) => pressKey(a, k)); setWarn(null); }} /></div>;
 }
 

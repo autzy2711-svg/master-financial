@@ -1,6 +1,6 @@
 import { cycleOf, cycleStarts, dayOf, isDay, isMoment, lastStart, minutesBetween, nextStart, type Day, type Moment } from './dates';
 import { formatBaht, MAX_AMOUNT, type Satang } from './money';
-import { byTime, cardDebtOf } from './summary';
+import { byTime, cardDebtOf, cardStart } from './summary';
 import { RuleError, type Category, type Entry, type EntryInput, type Plan, type PlanValue, type Settings, type State } from './types';
 
 export type Command =
@@ -15,7 +15,9 @@ export type Command =
   | { do: 'removePlan'; id: string }
   | { do: 'closeBill'; id: string }
   | { do: 'setCycleDay'; day: number }
-  | { do: 'setOpening'; bank: Satang; card: Satang };
+  | { do: 'setOpening'; bank: Satang; card: Satang }
+  /** รอบนี้จะจ่ายบัตรรวมเท่าไร 0 = รอบนี้ไม่จ่าย */
+  | { do: 'setCardPlan'; amount: Satang };
 
 export type Change =
   | { store: 'entries'; id: string; before?: Entry; after?: Entry }
@@ -90,7 +92,7 @@ function cleanEntry(e: EntryInput, seq: number): Entry {
     case 'income': return { ...base, kind: e.kind, cat: e.cat };
     case 'expense': return { ...base, kind: e.kind, cat: e.cat, via: e.via };
     case 'bill': return { ...base, kind: e.kind, plan: e.plan, via: e.via };
-    case 'match': return { ...base, kind: e.kind, of: e.of };
+    case 'match': return { ...base, kind: e.kind, of: e.of, ...(e.start && e.of === 'card' ? { start: true as const } : {}) };
     default: return { ...base, kind: e.kind };
   }
 }
@@ -165,6 +167,12 @@ export function plan(s: State, cmd: Command, now: Moment): Change[] {
       const before = needPlan(cmd.id), cycle = currentCycle(s, now);
       if (before.kind !== 'bill') fail('plan', 'เลิกกันเงินได้เฉพาะรายจ่ายรายเดือน');
       return before.closedThrough === cycle ? [] : [{ store: 'plans', id: before.id, before, after: { ...before, closedThrough: cycle } }];
+    }
+    case 'setCardPlan': {
+      if (!amountOk(cmd.amount) || cmd.amount > MAX_AMOUNT) fail('amount', 'ยอดไม่ถูกต้อง');
+      if (!cardStart(s)) fail('card-start', 'ตั้งยอดบัตรก่อน');
+      const before = s.settings, cycle = currentCycle(s, now);
+      return before.cardPlan?.cycle === cycle && before.cardPlan.amount === cmd.amount ? [] : [{ store: 'settings', id: 'settings', before, after: { ...before, cardPlan: { cycle, amount: cmd.amount } } }];
     }
     case 'setCycleDay': return changeCycleDay(s, cmd.day, now);
     case 'setOpening': {

@@ -212,3 +212,40 @@ describe('ฐานข้อมูลลงครบหรือไม่ลง�
     expect(b.sum.spentToday).toBe(B(20));
   });
 });
+
+describe('บัตรที่มีหนี้เดิม', () => {
+  const card = (b: Bench) => { const c = b.sum.card; return [c.old, c.fresh, c.due, c.held].map((v) => v / 100); };
+  it('ตั้งยอด บอกยอดที่จะจ่าย อัปเดต แล้วจ่าย กันเงินเฉพาะส่วนที่ต้องใช้', async () => {
+    const b = await Bench.start('2027-01-05T09:00'); await b.run({ do: 'setOpening', bank: B(20000), card: B(3000) });
+    expect([b.sum.card.ready, b.sum.available]).toEqual([false, B(17000)]); // ยังไม่ตั้งยอด คิดแบบเดิม
+    await expect(b.run({ do: 'setCardPlan', amount: B(5000) })).rejects.toMatchObject({ code: 'card-start' });
+    await b.add({ kind: 'match', of: 'card', start: true, amount: B(45000) });
+    expect([...card(b), b.sum.card.plan, b.sum.available]).toEqual([45000, 0, 0, 0, null, B(20000)]);
+    await b.run({ do: 'setCardPlan', amount: B(5000) }); expect([...card(b), b.sum.available]).toEqual([45000, 0, 5000, 5000, B(15000)]);
+    b.go('2027-01-12T09:00'); await b.add({ kind: 'match', of: 'card', amount: B(45740) });
+    expect([...card(b), b.sum.available]).toEqual([45000, 740, 5000, 5740, B(14260)]);
+    b.go('2027-01-20T09:00'); const r = (await b.add({ kind: 'cardpay', amount: B(5000) }))!;
+    expect([...card(b), b.sum.available, b.sum.bank]).toEqual([40000, 740, 0, 740, B(14260), B(15000)]); // จ่ายตามที่กันไว้ ยอดใช้ได้ไม่เปลี่ยน
+    await b.add({ kind: 'cardpay', amount: B(1000) }); expect([...card(b), b.sum.available]).toEqual([39740, 0, 0, 0, B(14000)]);
+    b.go('2027-02-01T09:00'); expect([...card(b), b.sum.card.plan, b.sum.card.paid]).toEqual([39740, 0, 0, 0, null, 0]); // รอบใหม่ถามใหม่
+    await expect(b.store.undo(r)).resolves.toBeUndefined(); expect(b.sum.cardDebt).toBe(B(44740));
+  });
+  it('รูดที่ยังไม่จ่ายกลายเป็นหนี้เดิมเมื่อขึ้นรอบใหม่', async () => {
+    const b = await Bench.start('2027-01-05T09:00'); await b.add({ kind: 'match', of: 'card', start: true, amount: 0 });
+    b.go('2027-01-28T09:00'); await b.add({ kind: 'match', of: 'card', amount: B(900) }); expect(card(b)).toEqual([0, 900, 0, 900]);
+    b.go('2027-02-02T09:00'); expect(card(b)).toEqual([900, 0, 0, 0]);
+  });
+  it('อัปเดตยอดหลังโอนแล้วค่อยลงสลิป ไม่หักซ้ำ และตั้งใจจ่ายเกินหนี้ไม่กันเกิน', async () => {
+    const b = await Bench.start('2027-01-05T09:00'); await b.run({ do: 'setOpening', bank: B(20000), card: 0 });
+    await b.add({ kind: 'match', of: 'card', start: true, amount: B(8000) }); await b.run({ do: 'setCardPlan', amount: B(5000) });
+    b.go('2027-01-10T12:00'); await b.add({ kind: 'match', of: 'card', amount: B(3000) });
+    await b.add({ kind: 'cardpay', amount: B(5000), at: '2027-01-10T11:00' });
+    expect([...card(b), b.sum.cardDebt, b.sum.available]).toEqual([3000, 0, 0, 0, B(3000), B(15000)]);
+    await b.run({ do: 'setCardPlan', amount: B(50000) }); expect(card(b)).toEqual([3000, 0, 3000, 3000]);
+  });
+  it('แก้ยอดที่ตั้งไว้ในประวัติยังเป็นการตั้งยอด และเปิดใหม่ข้อมูลครบ', async () => {
+    const b = await Bench.start('2027-01-05T09:00'); await b.add({ kind: 'match', of: 'card', start: true, amount: B(4500), id: 'm' });
+    await b.run({ do: 'editEntry', entry: { id: 'm', kind: 'match', of: 'card', start: true, at: b.store.now, amount: B(45000) } }); await b.run({ do: 'setCardPlan', amount: 0 });
+    await b.reopen(); expect([...card(b), b.sum.card.plan]).toEqual([45000, 0, 0, 0, 0]);
+  });
+});

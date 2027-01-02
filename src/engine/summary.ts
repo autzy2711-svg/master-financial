@@ -6,9 +6,16 @@ export interface PlanLine { id: string; name: string; pct: boolean; value: numbe
 export interface BillLine extends PlanLine { /** ยังกันอยู่ รวมที่ค้างจากรอบก่อน */ held: Satang; carried: Satang; closed: boolean }
 export interface CategoryTotal { key: string; name: string; kind: 'cat' | 'bill'; amount: Satang; count: number }
 
+export interface CardSplit {
+  /** ตั้งยอดบัตรแล้ว ยังไม่ตั้ง = แยกหนี้เดิมไม่ได้ จึงกันเงินทั้งก้อน */ ready: boolean;
+  /** หนี้ที่ยกมาก่อนรอบนี้ */ old: Satang; /** เพิ่มขึ้นในรอบนี้และยังไม่จ่าย */ fresh: Satang;
+  /** รอบนี้ตั้งใจจ่ายรวมเท่าไร null = ยังไม่ตอบ */ plan: Satang | null; /** ที่ตั้งใจไว้และยังไม่ได้จ่าย */ due: Satang; paid: Satang;
+  /** เงินในบัญชีที่กันไว้ให้บัตร */ held: Satang;
+}
+
 export interface Summary {
   today: Day; cycle: { start: Day; end: Day; daysLeft: number; length: number };
-  bank: Satang; billsHeld: Satang; cardDebt: Satang; afterHeld: Satang;
+  bank: Satang; billsHeld: Satang; cardDebt: Satang; card: CardSplit; afterHeld: Satang;
   goal: Satang; saved: Satang; missing: Satang;
   /** ใช้ได้ตามแผน อาจติดลบ */ available: Satang; shortfall: Satang;
   budgetToday: Satang; spentToday: Satang; leftToday: Satang; overToday: Satang;
@@ -38,6 +45,41 @@ export const bankOf = (s: State): Satang => balance(s, 'bank', s.settings.openin
 
 export const cardDebtOf = (s: State): Satang => balance(s, 'card', s.settings.openingCard, (e) =>
   e.kind === 'cardpay' ? -e.amount : 'via' in e && e.via === 'card' ? e.amount : 0);
+
+export const cardStart = (s: State): Entry | undefined => {
+  let last: Entry | undefined;
+  for (const e of s.entries.values()) if (e.kind === 'match' && e.start && (!last || byTime(last, e) < 0)) last = e;
+  return last;
+};
+
+/**
+ * แยกยอดบัตรเป็นหนี้เดิมกับที่เพิ่มรอบนี้ รวมกันเท่ากับ cardDebtOf เสมอ
+ * กันเงินเฉพาะยอดที่ตั้งใจจ่ายรอบนี้กับยอดที่เพิ่มรอบนี้ จ่ายไม่เกินที่กันไว้จึงไม่ทำให้เงินที่ใช้ได้เปลี่ยน
+ */
+export function splitCard(s: State, start: Day): CardSplit {
+  const first = cardStart(s), plan = s.settings.cardPlan?.cycle === start ? s.settings.cardPlan.amount : null;
+  let old = 0, fresh = 0, due = plan ?? 0, paid = 0, opened = false;
+  const moves = [...s.entries.values()].filter((e) => e.kind === 'cardpay' || ('via' in e && e.via === 'card') || (e.kind === 'match' && e.of === 'card')).sort(byTime);
+  if (!first) { const debt = cardDebtOf(s); return { ready: false, old: debt, fresh: 0, plan: null, due: 0, paid: 0, held: debt }; }
+  for (const e of moves) {
+    const now = dayOf(e.at) >= start;
+    if (now && !opened) { opened = true; old += fresh; fresh = 0; } // ขึ้นรอบใหม่ ที่ยังไม่จ่ายกลายเป็นหนี้เดิม
+    if (e.kind === 'cardpay' && now) paid += e.amount;
+    if (byTime(e, first) < 0) { if (e.kind === 'cardpay' && now) due = Math.max(0, due - e.amount); continue; } // รวมอยู่ในยอดที่ตั้งแล้ว
+    if (e.kind === 'match') {
+      if (e.id === first.id) { old = e.amount; fresh = 0; continue; }
+      fresh += e.amount - old - fresh;
+      if (fresh < 0) { old += fresh; fresh = 0; }
+    } else if (e.kind === 'cardpay') {
+      const a = now ? Math.min(e.amount, due, Math.max(0, old)) : 0, b = Math.min(e.amount - a, fresh);
+      due -= a; fresh -= b; old -= e.amount - b;
+    } else fresh += e.amount;
+  }
+  if (!opened) { old += fresh; fresh = 0; }
+  if (old < 0) { fresh += old; old = 0; } // จ่ายก่อนรายการรูดที่ลงทีหลัง
+  due = Math.min(due, old);
+  return { ready: true, old, fresh, plan, due, paid, held: due + fresh };
+}
 
 const versionAt = (p: Plan, cycle: Day) => p.versions.findLast((v) => v.from <= cycle);
 const alive = (p: Plan, cycle: Day) => (!p.deletedFrom || cycle < p.deletedFrom) && !!versionAt(p, cycle);
@@ -106,14 +148,14 @@ export function summarize(s: State, now: Moment, waiting: readonly { at: Moment;
     if (dayOf(w.at) === today) spentToday += w.amount;
   }
   const billsHeld = bills.reduce((a, b) => a + b.held, 0), goal = goals.reduce((a, g) => a + g.amount, 0);
-  const afterHeld = bank - billsHeld - cardDebt, missing = Math.max(0, goal - saved), available = afterHeld - missing;
+  const card = splitCard(s, start), afterHeld = bank - billsHeld - card.held, missing = Math.max(0, goal - saved), available = afterHeld - missing;
   const daysLeft = daysBetween(today, end) + 1;
   const budgetToday = Math.max(0, Math.floor((available + spentToday) / daysLeft));
   const left = budgetToday - spentToday;
   const report = cycleReport(s, start, end);
   return {
     today, cycle: { start, end, daysLeft, length: daysBetween(start, end) + 1 },
-    bank, billsHeld, cardDebt, afterHeld, goal, saved, missing, available, shortfall: Math.max(0, -available),
+    bank, billsHeld, cardDebt, card, afterHeld, goal, saved, missing, available, shortfall: Math.max(0, -available),
     budgetToday, spentToday, leftToday: Math.max(0, left), overToday: Math.max(0, -left),
     income: report.income, spent: report.spent, byCategory: report.byCategory, bills, goals,
   };

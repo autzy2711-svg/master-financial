@@ -11,7 +11,8 @@ export type Entry =
   | (EntryBase & { kind: 'cardpay' })
   | (EntryBase & { kind: 'save' })
   /** ยอดจริงจากธนาคาร ณ เวลานั้น ยอดของบัญชีหรือบัตรนับต่อจากตรงนี้ รายการที่เก่ากว่าจึงไม่ถูกหักซ้ำ */
-  | (EntryBase & { kind: 'match'; of: Via });
+  /** start = ตั้งยอดบัตรครั้งแรก ทั้งก้อนเป็นหนี้เดิม ไม่ใช่ยอดที่เพิ่งรูด */
+  | (EntryBase & { kind: 'match'; of: Via; start?: true });
 
 export interface Category { id: string; kind: 'pay' | 'in'; name: string; off: boolean; seq: number }
 
@@ -27,7 +28,7 @@ export interface Plan {
   deletedFrom?: Day;
 }
 
-export interface Settings { id: 'settings'; openedOn: Day; openingBank: Satang; openingCard: Satang; rules: CycleRule[] }
+export interface Settings { id: 'settings'; openedOn: Day; openingBank: Satang; openingCard: Satang; rules: CycleRule[]; /** รอบนั้นตั้งใจจ่ายบัตรรวมเท่าไร รอบใหม่ต้องตอบใหม่ */ cardPlan?: { cycle: Day; amount: Satang } }
 
 export interface State {
   settings: Settings;

@@ -97,7 +97,7 @@ function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; fo
     if (!changed) return;
     const base = { id: e.id, at: d.at, amount, note: d.note };
     const entry: EntryInput = e.kind === 'income' ? { ...base, kind: 'income', cat: d.choice } : e.kind === 'expense' ? { ...base, kind: 'expense', cat: d.choice, via: d.via }
-      : e.kind === 'bill' ? { ...base, kind: 'bill', plan: d.choice, via: d.via } : e.kind === 'match' ? { ...base, kind: e.kind, of: e.of } : { ...base, kind: e.kind };
+      : e.kind === 'bill' ? { ...base, kind: 'bill', plan: d.choice, via: d.via } : e.kind === 'match' ? { ...base, kind: e.kind, of: e.of, ...(e.start ? { start: e.start } : {}) } : { ...base, kind: e.kind };
     const name = options.find((o) => o.id === d.choice)?.name ?? nameOf(s, e);
     void act({ do: 'editEntry', entry }, `แก้ ${name} ${formatBaht(amount)} แล้ว`);
   }
@@ -107,10 +107,10 @@ function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; fo
       <FormHead title={options.length ? 'แก้ไขรายการ' : nameOf(s, e)} close={() => close()} ok={changed && !busy} save={save}
         remove={{ label: 'ลบรายการนี้', act: () => void act({ do: 'removeEntry', id: e.id }, `ลบ ${nameOf(s, e)} ${formatBaht(e.amount)} แล้ว`) }} />
       <section class="band card">
-        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'ชำระบัตร' : e.kind === 'match' ? (e.of === 'card' ? 'ยอดบัตรที่ค้างจริง' : 'ยอดจริงในบัญชี') : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
+        <Heading text={e.kind === 'income' ? 'รายรับ' : e.kind === 'save' ? 'เงินออม' : e.kind === 'cardpay' ? 'จ่ายบัตร' : e.kind === 'match' ? (e.of === 'card' ? 'ยอดบัตรที่ค้างจริง' : 'ยอดจริงในบัญชี') : 'รายจ่าย'} side={momentText(d.at, dayOf(store.now))} />
         <Amount text={d.amt} gold={e.kind === 'income' || e.kind === 'save'} />
         <div class="foot">{warn ? <Message text={warn} warn /> : noting ? <NoteField note={d.note} set={(note) => change({ note })} close={() => setNoting(false)} />
-          : <>{'via' in e && <Vias via={d.via} set={(via) => change({ via })} />}<span class="grow" /><WhenTool value={d.at} manual={d.at !== e.at} store={store} set={(at) => change({ at: at ?? e.at })} /><NoteTool note={d.note} open={() => setNoting(true)} /></>}</div>
+          : <>{'via' in e && e.via === 'card' && <Vias via={d.via} set={(via) => change({ via })} />}<span class="grow" /><WhenTool value={d.at} manual={d.at !== e.at} store={store} set={(at) => change({ at: at ?? e.at })} /><NoteTool note={d.note} open={() => setNoting(true)} /></>}</div>
       </section>
       {options.length > 0 && <div class="tiles" style={{ height: tilesHeight(options.length) }}>{options.sort((a, b) => a.seq - b.seq).map((o) =>
         <button type="button" key={o.id} class={'tile' + (o.name.length > 8 ? ' small' : '')} aria-pressed={d.choice === o.id} ref={o.id === choice ? showOnce : undefined} onClick={() => change({ choice: o.id })}><span>{o.name}</span></button>)}</div>}

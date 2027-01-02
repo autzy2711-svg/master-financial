@@ -12,7 +12,7 @@ class Oracle {
   cycles: number[]; next: number; startDay = 1;
   plans: { id: string; kind: string; pct: boolean; value: number; live: boolean }[] = [];
   due: { plan: string; kind: string; cycle: number; pct: boolean; value: number; shut: boolean; openedAt: number }[] = [];
-  entries: any[] = []; bank = 0; card = 0;
+  entries: any[] = []; bank = 0; card = 0; intent: { cycle: number; amount: number } | null = null;
   constructor(readonly t0: number) { this.cycles = [this.back(0, 1)]; this.next = this.find(0, 1); }
   date(n: number) { return new Date(this.t0 + n * 864e5); }
   isStart(n: number, day: number) { const d = this.date(n), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); return d.getUTCDate() === Math.min(day, last); }
@@ -48,11 +48,24 @@ class Oracle {
         }
       }
     }
+    // บัตร: เก็บเป็นหนี้รวมกับส่วนที่เกิดในรอบนี้ (ตัวหลักเก็บเป็นหนี้เดิมกับส่วนที่เพิ่ม)
+    const line = [...this.entries].sort((a, b) => a.d - b.d || a.m - b.m || a.n - b.n), from = line.findLastIndex((e) => e.kind === 'match' && e.via === 'card' && e.start);
+    const want = this.intent?.cycle === this.cycle ? this.intent.amount : 0;
+    let debt = 0, neu = 0, give = want;
+    line.forEach((e, i) => {
+      const now = e.d >= this.cycle;
+      if (i < from) { if (e.kind === 'cardpay' && now) give = give > e.amount ? give - e.amount : 0; return; }
+      if (i === from) { debt = e.amount; return; }
+      if (e.kind === 'match' && e.via === 'card') { const up = e.amount - debt; debt = e.amount; if (now) neu = Math.max(0, neu + up); }
+      else if ((e.kind === 'expense' || e.kind === 'bill') && e.via === 'card') { debt += e.amount; if (now) neu += e.amount; }
+      else if (e.kind === 'cardpay') { if (now) { const x = Math.max(0, Math.min(give, e.amount, debt - neu)); give -= x; neu = Math.max(0, neu - (e.amount - x)); } debt -= e.amount; }
+    });
+    const reserve = from < 0 ? card : Math.min(neu, debt) + Math.min(give, debt - Math.min(neu, debt));
     const held = owe.reduce((a, o) => a + o.rest, 0);
     const goal = this.due.filter((u) => u.kind === 'goal' && u.cycle === this.cycle && !u.shut).reduce((a, u) => a + (u.pct ? Math.floor((inc(u.cycle) * u.value) / 10000) : u.value), 0);
-    const available = bank - held - card - Math.max(0, goal - saved), daysLeft = this.next - this.day;
+    const available = bank - held - reserve - Math.max(0, goal - saved), daysLeft = this.next - this.day;
     const budget = Math.max(0, Math.floor((available + today) / daysLeft));
-    return { bank, held, card, spent, saved, goal, available, daysLeft, budget, today, income: inc(this.cycle) };
+    return { bank, held, card, reserve, spent, saved, goal, available, daysLeft, budget, today, income: inc(this.cycle) };
   }
 }
 
@@ -79,7 +92,7 @@ it('สุ่มเพิ่ม แก้ ลบ ปิดบิล เปลี
       const kind = pick(['income', 'expense', 'expense', 'expense', 'cardpay', 'save', 'match', ...(bills.length ? ['bill', 'bill'] : [])]);
       const d = r() < 0.7 ? o.day : int(o.day + 1), m = d === o.day ? int(minute + 1) : int(1440);
       const via = pick(['bank', 'card']), amount = kind === 'match' ? int(300_000) : 1 + int(kind === 'income' ? 5_000_000 : 300_000);
-      return { id: eid, kind, d, m, amount, at: iso(d, m), via, of: via, cat: kind === 'income' ? 'i' : 'p', plan: bills.length ? pick(bills).id : '' };
+      return { id: eid, kind, d, m, amount, at: iso(d, m), via, of: via, ...(kind === 'match' && via === 'card' && r() < 0.5 ? { start: true } : {}), cat: kind === 'income' ? 'i' : 'p', plan: bills.length ? pick(bills).id : '' };
     };
     for (let step = 0; step < 150; step++) {
       if (r() < 0.35) { const k = 1 + int(r() < 0.15 ? 40 : 4); for (let i = 0; i < k; i++) o.tick(); minute = 0; } else minute = Math.min(1439, minute + int(200));
@@ -121,6 +134,10 @@ it('สุ่มเพิ่ม แก้ ลบ ปิดบิล เปลี
         what = 'ยอดตั้งต้น'; const bank = int(9_000_000), card = int(500_000);
         done = attempt({ do: 'setOpening', bank, card });
         if (done) { o.bank = bank; o.card = card; }
+      } else if (dice < 0.99) {
+        what = 'ตั้งใจจ่ายบัตร'; const amount = int(400_000);
+        done = attempt({ do: 'setCardPlan', amount });
+        if (done) o.intent = { cycle: o.cycle, amount };
       }
       if (done?.length) {
         tally[what] = (tally[what] ?? 0) + 1;
@@ -131,11 +148,11 @@ it('สุ่มเพิ่ม แก้ ลบ ปิดบิล เปลี
       } else if (!done) expect(s).toBe(before);
 
       const x = summarize(s, now()), y = o.figures();
-      const got = { bank: x.bank, held: x.billsHeld, card: x.cardDebt, spent: x.spent, saved: x.saved, goal: x.goal, available: x.available, daysLeft: x.cycle.daysLeft, budget: x.budgetToday, today: x.spentToday, income: x.income };
+      const got = { bank: x.bank, held: x.billsHeld, card: x.cardDebt, reserve: x.card.held, spent: x.spent, saved: x.saved, goal: x.goal, available: x.available, daysLeft: x.cycle.daysLeft, budget: x.budgetToday, today: x.spentToday, income: x.income };
       expect(got, `seed ${seed} step ${step} ${what}`).toEqual(y);
       expect(x.leftToday - x.overToday).toBe(x.budgetToday - x.spentToday);
       expect(x.byCategory.reduce((a, c) => a + c.amount, 0)).toBe(x.spent);
-      expect(x.cardDebt).toBeGreaterThanOrEqual(0);
+      expect(x.cardDebt).toBeGreaterThanOrEqual(0); expect(x.card.old + x.card.fresh).toBe(x.cardDebt); expect(Math.min(x.card.old, x.card.fresh, x.card.due)).toBeGreaterThanOrEqual(0);
       for (const b of x.bills) expect(b.held).toBeGreaterThanOrEqual(b.carried);
       tally['เทียบยอด'] = (tally['เทียบยอด'] ?? 0) + 1;
     }

@@ -91,7 +91,7 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
           <button type="button" class="square" aria-label="ไม่บันทึกใบที่เลือก" onClick={() => toss(picked)}><Icon name="trash" size={22} color={C.red} /></button></>}</div>
         <div class="row kinds">{([['pay', 'จ่าย'], ['card', 'ชำระบัตร'], ['save', 'ออม']] as const).map(([id, t]) => <Chip key={id} on={kind === id} tap={() => { setKind(id); setNaming(false); setBeat((n) => n + 1); }}>{t}</Chip>)}</div>
         {dup?.hit ? <Clash state={state} hit={dup.hit} today={today} leave={() => toss([dup.item])} other={() => setApart([...apart, dup.item.id])} />
-          : kind === 'card' ? <CardActs {...acting} slip /> : kind === 'save' ? <SaveActs {...acting} />
+          : kind === 'card' ? <CardActs {...acting} /> : kind === 'save' ? <SaveActs {...acting} />
             : naming || first ? <NewCategory store={store} kind="pay" first={first} close={() => setNaming(false)} warn={warn} />
               : <CatTiles state={state} kind="pay" via="bank" wave={wave} save={save} add={() => { setMsg(null); setNaming(true); }} due={due} />}
       </section></>}
