@@ -59,8 +59,8 @@ export const FormHead = ({ title, close, ok, save, remove }: { title: string; cl
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 /** ลงเลขตั้งแต่นิ้วแตะ ไม่รอยกนิ้ว พิมพ์เร็วหรือใช้สองนิ้วจึงไม่ตกหล่น */
-export function Keypad({ press, last }: { press: (k: string) => void; last?: boolean }) {
-  return <section class={'keypad' + (last ? ' last' : '')}>{KEYS.map((k) =>
+export function Keypad({ press }: { press: (k: string) => void }) {
+  return <section class="keypad">{KEYS.map((k) =>
     <button type="button" key={k} class={'key' + (k === '.' ? ' point' : '')} aria-label={k === 'del' ? 'ลบตัวเลข' : k === '.' ? 'จุดทศนิยม' : k}
       onPointerDown={(e) => { if (e.button === 0) press(k); }} onClick={(e) => { if (e.detail === 0) press(k); }}>{k === 'del' ? <Icon name="backspace" size={26} /> : k}</button>)}</section>;
 }
@@ -146,7 +146,7 @@ export function useRun(store: Store) {
   return { run, toast, clear: () => setMsg(null) };
 }
 
-/** หน้าฟอร์มเต็มจอ ซ่อนแถบล่างระหว่างเปิดอยู่ */
+/** บอกโครงหลักว่าหน้านี้มีฟอร์มเปิดอยู่ */
 export function useForm(form: (open: boolean) => void): void {
   useLayoutEffect(() => { form(true); return () => form(false); }, []);
 }

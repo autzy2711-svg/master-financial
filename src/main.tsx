@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Inbox } from './data/inbox';
 import { Store } from './data/store';
@@ -17,15 +18,17 @@ const inbox = new Inbox(localStorage, () => thaiMoment(Date.now()));
 /** คำสั่งลัดใช้เวลาอ่านสลิปสักครู่ เปิดแอปต่อจากธนาคารทันทีจึงต้องเช็กซ้ำ */
 const CHECK_AT = [0, 4_000, 10_000, 25_000, 60_000];
 
+type Tab = 'record' | 'history' | 'plan' | 'summary' | 'settings';
+
 function App() {
   const [store, setStore] = useState<Store | null>(null);
   const [broken, setBroken] = useState(false);
-  const [tab, setTab] = useState<'record' | 'history' | 'plan' | 'summary' | 'settings'>('record');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [form, setForm] = useState(false);
+  const [tab, setTab] = useState<Tab>('record');
+  const [forms, setForms] = useState<{ [T in Tab]?: boolean }>({});
+  const [turns, setTurns] = useState<{ [T in Tab]?: number }>({});
+  const from = useRef<Tab>('summary');
   const [call, setCall] = useState(0);
-  const nav = !form && !(tab === 'history' && editing);
-  const open = useRef(false); open.current = !nav;
+  const open = useRef(false); open.current = !!forms[tab];
 
   useEffect(() => {
     Store.open().then(setStore, (e) => { console.error(e); setBroken(true); });
@@ -47,16 +50,28 @@ function App() {
 
   if (broken) return <div class="screen"><div class="empty" style={{ padding: '0 32px', textAlign: 'center' }}><Icon name="warn" size={64} color={C.amber} />เปิดที่เก็บข้อมูลในเครื่องไม่ได้ ปิดแอปแล้วเปิดใหม่ ถ้าใช้โหมดส่วนตัวให้เปลี่ยนเป็นโหมดปกติ</div></div>;
 
-  const item = (id: typeof tab, name: string, icon: 'add' | 'checklist' | 'target' | 'assessment') => {
-    const on = tab === id || (id === 'summary' && tab === 'settings'); // ตั้งค่าอยู่ใต้หน้าสรุป
-    return <button type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(id)}><Icon name={icon} size={24} color={on ? C.teal : C.muted} />{name}</button>;
+  /** แตะเมนูของหน้าที่อยู่ = ออกจากฟอร์มกลับหน้าหลักของเมนูนั้น */
+  const go = (id: Tab) => {
+    if (id === tab) { if (forms[id]) setTurns((t) => ({ ...t, [id]: (t[id] ?? 0) + 1 })); return; }
+    if (id === 'settings') from.current = tab;
+    setTab(id);
   };
-  return <div class={'screen' + (nav ? ' with-nav' : '')}>
+  /** ฟอร์มที่เปิดค้างยังอยู่เมื่อสลับไปหน้าอื่น แตะเมนูพลาดจึงไม่เสียสิ่งที่พิมพ์ไว้ */
+  const page = (id: Tab, body: (form: (open: boolean) => void) => ComponentChildren) => store && (tab === id || forms[id]) &&
+    <div class="page" key={id + (turns[id] ?? 0)} hidden={tab !== id}>{body((on) => setForms((f) => ({ ...f, [id]: on })))}</div>;
+  const item = (id: Tab, name: string, icon: 'add' | 'checklist' | 'target' | 'assessment') => {
+    const on = tab === id;
+    return <button type="button" aria-current={on ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} size={24} color={on ? C.teal : C.muted} />{name}</button>;
+  };
+  return <div class="screen with-nav">
     <div class="edge" />
-    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} inbox={inbox} hidden={tab !== 'record'} call={call} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
-      {tab === 'plan' && store && <PlanPage store={store} form={setForm} />}{tab === 'summary' && store && <SummaryPage store={store} slips={inbox.items} go={setTab} pick={() => { setTab('record'); setCall((n) => n + 1); }} />}
-      {tab === 'settings' && store && <SettingsPage store={store} inbox={inbox} form={setForm} back={() => setTab('summary')} />}</div>
-    {nav && <nav class={'nav' + (tab === 'record' ? ' over-keys' : '')}>{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>}
+    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} inbox={inbox} hidden={tab !== 'record'} call={call} />
+      {page('history', (form) => <History store={store!} form={form} />)}
+      {page('plan', (form) => <PlanPage store={store!} form={form} />)}
+      {page('summary', () => <SummaryPage store={store!} slips={inbox.items} go={go} pick={() => { setTab('record'); setCall((n) => n + 1); }} />)}
+      {page('settings', (form) => <SettingsPage store={store!} inbox={inbox} form={form} back={() => setTab(from.current)} />)}</div>
+    <button type="button" class="square gear" aria-label="ตั้งค่า" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon name="gear" size={26} color={tab === 'settings' ? C.teal : C.sec} /></button>
+    <nav class={'nav' + (tab === 'record' || forms[tab] ? ' over-keys' : '')}>{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>
   </div>;
 }
 

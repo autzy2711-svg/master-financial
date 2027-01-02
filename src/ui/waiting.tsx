@@ -78,7 +78,7 @@ export function WaitList({ store, inbox, hidden, close }: { store: Store; inbox:
   const first = !catsOf(state, 'pay').length, days = [...new Set(list.map((x) => dayOf(x.at)))];
   return <div class="screen" hidden={hidden}><section class="main waiting">
     <div class="wait-head"><h1>สลิปรอ{list.length > 0 && <><span class="num">{list.length}</span>ใบ</>}</h1>
-      {list.length > 0 && <span class="sum"><small>รวม</small><span class="num">{formatBaht(sum(list))}</span></span>}
+      {list.length > 0 && <span class="sum"><small>รวม</small><span class="num" style={{ fontSize: `${Math.min(23, Math.floor(150 / formatBaht(sum(list)).length))}px` }}>{formatBaht(sum(list))}</span></span>}
       <button type="button" class="square" aria-label={list.length ? 'ไว้ทีหลัง' : 'ปิด'} onClick={close}><Icon name="close" size={24} color={C.sec} /></button></div>
     {list.length === 0 ? <><div class="empty finished"><Icon name="tick" size={44} color={C.teal} />เลือกครบทุกใบแล้ว</div>{said}</> : <>
       <main class="slips">{days.map((d) => <section key={d}><h2>{dayName(d, today) || dayText(d)}</h2>

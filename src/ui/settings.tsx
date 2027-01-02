@@ -36,7 +36,7 @@ export function SettingsPage({ store, inbox, form, back }: { store: Store; inbox
   const off = cats.filter((c) => c.off);
 
   return <div class="screen">
-    <div class="top back"><button type="button" class="square" aria-label="กลับไปหน้าสรุป" onClick={back}><Icon name="arrow" size={26} /></button><h1 class="grow">ตั้งค่า</h1></div>
+    <div class="top back"><button type="button" class="square" aria-label="กลับ" onClick={back}><Icon name="arrow" size={26} /></button><h1 class="grow">ตั้งค่า</h1></div>
     <main class="scroll">
       <section class="band card cats"><div class="row"><h2 class="heading grow">หมวด</h2><Chip on={kind === 'pay'} tap={() => setKind('pay')}>รายจ่าย</Chip><Chip on={kind === 'in'} tap={() => setKind('in')}>รายรับ</Chip></div>
         <div class="grid">{cats.filter((c) => !c.off).map(tile)}<button type="button" class="tile new" aria-label="หมวดใหม่" onClick={open({ of: 'cat', id: null, kind })}><Icon name="add" size={22} color={C.teal} /></button></div>
@@ -96,7 +96,7 @@ function OpeningForm({ store, form, run, close, of }: Sub & { of: 'bank' | 'card
     <FormHead title="ยอดตอนเริ่มใช้" close={close} ok={value !== was} save={save} />
     <section class="band card"><Heading text={of === 'bank' ? 'ยอดบัญชีตอนเริ่มใช้' : 'ยอดบัตรค้างตอนเริ่มใช้'} /><Amount text={amt} />
       <div class="foot plain">{warn ? <Message text={warn} warn /> : `ยอดก่อนเริ่มลงรายการในแอป (${dayText(store.state.settings.openedOn)})`}</div></section>
-  </section><Keypad last press={(k) => { setAmt((a) => pressKey(a, k)); setWarn(null); }} /></div>;
+  </section><Keypad press={(k) => { setAmt((a) => pressKey(a, k)); setWarn(null); }} /></div>;
 }
 
 function CatForm({ store, form, run, close, id, kind }: Sub & { id: string | null; kind: CatKind }) {

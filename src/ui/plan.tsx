@@ -75,7 +75,7 @@ function PlanForm({ kind, line, income, form, run, close }: { kind: Kind; line: 
 
   return <div class="screen">
     <section class="main">
-      <FormHead title={(line ? 'แก้ไข' : 'เพิ่ม') + WORD[kind]} close={close} ok={ok} save={save} remove={line && { label: 'ลบแผนนี้', act: () => void act({ do: 'removePlan', id }, `ลบ ${line.name} แล้ว`) }} />
+      <FormHead title={(line ? '' : 'เพิ่ม') + WORD[kind]} close={close} ok={ok} save={save} remove={line && { label: 'ลบแผนนี้', act: () => void act({ do: 'removePlan', id }, `ลบ ${line.name} แล้ว`) }} />
       <section class="band card">
         <input class="card-name" aria-label="ชื่อ" placeholder={kind === 'bill' ? 'ชื่อ เช่น ค่าห้อง' : 'ชื่อ เช่น เงินฉุกเฉิน'} maxLength={30} enterkeyhint="done" autocomplete="off" value={d.name} ref={line ? undefined : focusOnce}
           onInput={(e) => change({ name: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
@@ -85,6 +85,6 @@ function PlanForm({ kind, line, income, form, run, close }: { kind: Kind; line: 
       {line && kind === 'bill' && !line.closed && (!!line.held || line.pct) && <div class="closing"><span class="grow">เลิกกันเงิน {formatBaht(line.held ?? 0)} ของรอบนี้</span>
         <button type="button" onClick={() => act({ do: 'closeBill', id }, `ปิด ${line.name} แล้ว`)}>ปิดบิล</button></div>}
     </section>
-    <Keypad last press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
+    <Keypad press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
   </div>;
 }

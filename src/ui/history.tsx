@@ -4,14 +4,15 @@ import { addDays, cycleOf, cycleStarts, dayOf } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
 import { cycleReport, isSpending } from '../engine/summary';
 import type { Entry, EntryInput } from '../engine/types';
-import { Amount, C, dayName, dayText, errorText, fitNum, FormHead, Heading, Icon, Keypad, Message, momentText, nameOf, NoteField, NoteTool, pressKey, tilesHeight, typed, useLive, Vias, WhenTool } from './parts';
+import { Amount, C, dayName, dayText, errorText, fitNum, FormHead, Heading, Icon, Keypad, Message, momentText, nameOf, NoteField, NoteTool, pressKey, tilesHeight, typed, useForm, useLive, Vias, WhenTool } from './parts';
 
 type Msg = { text: string; receipt?: Receipt } | null;
 
 const keyOf = (e: Entry) => (e.kind === 'expense' ? 'cat:' + e.cat : e.kind === 'bill' ? 'bill:' + e.plan : '');
 
-export function History({ store, editing, setEditing }: { store: Store; editing: string | null; setEditing: (id: string | null) => void }) {
+export function History({ store, form }: { store: Store; form: (open: boolean) => void }) {
   useLive(store);
+  const [editing, setEditing] = useState<string | null>(null);
   const [back, setBack] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -19,7 +20,7 @@ export function History({ store, editing, setEditing }: { store: Store; editing:
   const s = store.state, today = dayOf(store.now);
 
   const target = editing ? s.entries.get(editing) : undefined;
-  if (target) return <Edit key={target.id} store={store} entry={target} close={(m) => { setEditing(null); if (m) setMsg(m); }} />;
+  if (target) return <Edit key={target.id} store={store} form={form} entry={target} close={(m) => { setEditing(null); if (m) setMsg(m); }} />;
 
   const starts = cycleStarts(s.settings.rules, today), now = starts.indexOf(cycleOf(starts, today));
   // รอบแรกที่ดูได้คือรอบที่เริ่มใช้แอป
@@ -70,7 +71,8 @@ export function History({ store, editing, setEditing }: { store: Store; editing:
 /** เปิดมาต้องเห็นหมวดเดิมของรายการ แม้อยู่แถวล่าง */
 const showOnce = (el: HTMLElement | null) => { if (el && !el.dataset.met) { el.dataset.met = '1'; el.parentElement!.scrollTop = el.offsetTop - el.parentElement!.offsetTop - 70; } };
 
-function Edit({ store, entry: e, close }: { store: Store; entry: Entry; close: (m?: Msg) => void }) {
+function Edit({ store, entry: e, form, close }: { store: Store; entry: Entry; form: (open: boolean) => void; close: (m?: Msg) => void }) {
+  useForm(form);
   const s = store.state;
   const choice = e.kind === 'bill' ? e.plan : 'cat' in e ? e.cat : '';
   const [d, setD] = useState({ amt: typed(e.amount), choice, via: 'via' in e ? e.via : 'bank' as const, at: e.at, note: e.note ?? '' });
@@ -113,6 +115,6 @@ function Edit({ store, entry: e, close }: { store: Store; entry: Entry; close: (
       {options.length > 0 && <div class="tiles" style={{ height: tilesHeight(options.length) }}>{options.sort((a, b) => a.seq - b.seq).map((o) =>
         <button type="button" key={o.id} class={'tile' + (o.name.length > 8 ? ' small' : '')} aria-pressed={d.choice === o.id} ref={o.id === choice ? showOnce : undefined} onClick={() => change({ choice: o.id })}><span>{o.name}</span></button>)}</div>}
     </section>
-    <Keypad last press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
+    <Keypad press={(k) => { setD((x) => ({ ...x, amt: pressKey(x.amt, k) })); setWarn(null); }} />
   </div>;
 }

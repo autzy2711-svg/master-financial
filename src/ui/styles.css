@@ -31,11 +31,13 @@ svg { flex: none; display: block; }
 /* แถบทึบติดขอบบน: iOS 26 ขึ้นไปใช้สีนี้แทนการเบลอขอบ ต้อง fixed เต็มกว้าง ทึบ และสูงเกิน 10px */
 .edge { position: fixed; top: 0; left: 0; right: 0; z-index: 10; height: max(env(safe-area-inset-top), 12px); background-color: var(--page); }
 .screen { position: relative; height: 100%; display: flex; flex-direction: column; }
-.screen[hidden] { display: none; }
+.page { height: 100%; } .page[hidden], .screen[hidden] { display: none; }
 .main { flex: 1; min-height: 0; padding: calc(var(--top) + 1px) 16px 12px; display: flex; flex-direction: column; gap: 12px; }
 .top { flex: none; padding: calc(var(--top) + 1px) 16px 0; min-height: calc(var(--top) + 45px); display: flex; align-items: center; justify-content: space-between; } .top h1 { font-size: 17px; } .top .muted { font-size: 15px; }
 .top.back { justify-content: flex-start; gap: 4px; padding-left: 8px; } .top.back h1 { font-size: 19px; }
-.top.rounds { padding-left: 6px; padding-right: 6px; } .gear { margin-right: -9px; }
+.top.rounds { padding-left: 6px; }
+/* เฟืองอยู่มุมขวาบนที่เดิมทุกหน้า หัวของทุกหน้าเว้นที่ให้ */
+.gear { position: absolute; z-index: 5; top: calc(var(--top) + 1px); right: 7px; } .top, .top.rounds { padding-right: 55px; } .modes, .head, .wait-head { padding-right: 39px; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; padding: 12px 16px 76px; display: flex; flex-direction: column; gap: 16px; }
 .scroll::-webkit-scrollbar { display: none; }
 .scroll > * { flex: none; }
@@ -108,7 +110,6 @@ input::placeholder { color: var(--muted); opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .tile { animation: none; } }
 
 .keypad { flex: none; background: #111917; border-top: 1px solid #2A3532; padding: 10px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.keypad.last { padding-bottom: max(calc(var(--bottom) - 4px), 10px); }
 .key { height: 58px; border-radius: 9px; background: #18221F; border: 1px solid #303E3A; font: 600 28px var(--num); display: flex; align-items: center; justify-content: center; touch-action: none; }
 .key.point { color: var(--muted); }
 
@@ -171,8 +172,8 @@ input::placeholder { color: var(--muted); opacity: .75; }
 
 /* สลิปรอ */
 .main.waiting { gap: 10px; }
-.wait-head { flex: none; height: 64px; display: flex; align-items: center; gap: 6px; white-space: nowrap; } .wait-head h1 { flex: 1; display: flex; align-items: center; gap: 12px; font-size: 30px; line-height: 1; } .wait-head h1 .num { font-size: 60px; }
-.wait-head .sum { display: flex; align-items: baseline; gap: 6px; } .wait-head .sum .num { font-size: 23px; color: var(--sec); } .wait-head small { font-size: 15px; color: var(--muted); } .wait-head .square { margin-right: -10px; }
+.wait-head { flex: none; height: 64px; margin: -10px 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; } .wait-head h1 { flex: 1; display: flex; align-items: center; gap: 12px; font-size: 30px; line-height: 1; } .wait-head h1 .num { font-size: 60px; }
+.wait-head .sum { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; } .wait-head .sum .num { color: var(--sec); } .wait-head small { font-size: 15px; color: var(--muted); }
 .slips { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; } .slips::-webkit-scrollbar { display: none; }
 .slips section { flex: none; display: flex; flex-direction: column; gap: 4px; } .slips h2 { height: 34px; display: flex; align-items: center; font-size: 17px; color: var(--sec); }
 .slip { width: 100%; height: 54px; padding: 0 14px 0 8px; border-radius: 10px; display: flex; align-items: center; gap: 12px; text-align: left; color: var(--sec); } .slip .num { font-size: 27px; } .slip .time { flex: 1; font-size: 19px; } .slip[aria-pressed=true] { background: var(--live); color: var(--text); }
@@ -184,4 +185,4 @@ input::placeholder { color: var(--muted); opacity: .75; }
 
 /* จอเตี้ย: ย่อแป้นและช่องหมวด ให้ยอดเงินยังมีที่ */
 @media (max-height: 760px) { .key { height: 44px; } .tiles { height: 108px !important; } .tiles .tile { height: 50px; } }
-@media (max-width: 400px) { .foot .square { width: 38px; } .foot .chip { padding: 0 11px; } .wait-head h1 { gap: 8px; font-size: 24px; } .wait-head h1 .num { font-size: 48px; } .wait-head small { display: none; } }
+@media (max-width: 400px) { .foot .square { width: 38px; } .foot .chip { padding: 0 11px; } .wait-head { gap: 2px; } .wait-head h1 { gap: 6px; font-size: 24px; } .wait-head h1 .num { font-size: 42px; } .head h1 { font-size: 17px; } .save { padding: 0 14px; } }

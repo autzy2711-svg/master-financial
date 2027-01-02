@@ -22,7 +22,7 @@ export function SummaryPage({ store, slips, go, pick }: { store: Store; slips: r
   const chevron = <Icon name="chevron" size={16} color={C.muted} />;
 
   return <div class="screen">
-    <div class="top"><h1>สรุป</h1><button type="button" class="square gear" aria-label="ตั้งค่า" onClick={() => go('settings')}><Icon name="gear" size={26} color={C.sec} /></button></div>
+    <div class="top"><h1>สรุป</h1></div>
     <main class="scroll">
       <section class="band card hero">
         <Heading text="วันนี้ใช้ได้อีก" />
