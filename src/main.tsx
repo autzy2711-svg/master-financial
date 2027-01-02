@@ -1,6 +1,8 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Inbox } from './data/inbox';
 import { Store } from './data/store';
+import { thaiMoment } from './engine/dates';
 import { History } from './ui/history';
 import { C, Icon } from './ui/parts';
 import { PlanPage } from './ui/plan';
@@ -11,6 +13,9 @@ import { fitViewport } from './ui/viewport';
 import './ui/styles.css';
 
 const AWAY_MS = 2 * 60_000;
+const inbox = new Inbox(localStorage, () => thaiMoment(Date.now()));
+/** คำสั่งลัดใช้เวลาอ่านสลิปสักครู่ เปิดแอปต่อจากธนาคารทันทีจึงต้องเช็กซ้ำ */
+const CHECK_AT = [0, 4_000, 10_000, 25_000, 60_000];
 
 function App() {
   const [store, setStore] = useState<Store | null>(null);
@@ -30,6 +35,15 @@ function App() {
     return () => document.removeEventListener('visibilitychange', seen);
   }, []);
 
+  const [, draw] = useState(0);
+  useEffect(() => {
+    let timers: number[] = [];
+    const look = () => { timers.forEach(clearTimeout); timers = document.hidden || !inbox.linked ? [] : CHECK_AT.map((ms) => window.setTimeout(() => void inbox.sync(), ms)); };
+    const off = inbox.subscribe(() => draw((n) => n + 1));
+    look(); document.addEventListener('visibilitychange', look); addEventListener('online', look);
+    return () => { timers.forEach(clearTimeout); off(); document.removeEventListener('visibilitychange', look); removeEventListener('online', look); };
+  }, []);
+
   if (broken) return <div class="screen"><div class="empty" style={{ padding: '0 32px', textAlign: 'center' }}><Icon name="warn" size={64} color={C.amber} />เปิดที่เก็บข้อมูลในเครื่องไม่ได้ ปิดแอปแล้วเปิดใหม่ ถ้าใช้โหมดส่วนตัวให้เปลี่ยนเป็นโหมดปกติ</div></div>;
 
   const item = (id: typeof tab, name: string, icon: 'add' | 'checklist' | 'target' | 'assessment') => {
@@ -38,9 +52,9 @@ function App() {
   };
   return <div class={'screen' + (nav ? ' with-nav' : '')}>
     <div class="edge" />
-    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} hidden={tab !== 'record'} form={setForm} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
+    <div style={{ flex: 1, minHeight: 0 }}><Record store={store} inbox={inbox} hidden={tab !== 'record'} form={setForm} />{tab === 'history' && store && <History store={store} editing={editing} setEditing={setEditing} />}
       {tab === 'plan' && store && <PlanPage store={store} form={setForm} />}{tab === 'summary' && store && <SummaryPage store={store} go={setTab} />}
-      {tab === 'settings' && store && <SettingsPage store={store} form={setForm} back={() => setTab('summary')} />}</div>
+      {tab === 'settings' && store && <SettingsPage store={store} inbox={inbox} form={setForm} back={() => setTab('summary')} />}</div>
     {nav && <nav class={'nav' + (tab === 'record' ? ' over-keys' : '')}>{item('record', 'บันทึก', 'add')}{item('history', 'ประวัติ', 'checklist')}{item('plan', 'วางแผน', 'target')}{item('summary', 'สรุป', 'assessment')}</nav>}
   </div>;
 }

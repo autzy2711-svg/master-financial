@@ -1,0 +1,11 @@
+{
+  "name": "slip-inbox",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // ไม่เก็บบันทึกการเรียกใช้ ลิงก์ของคำสั่งลัดจึงไม่ค้างอยู่ในบันทึก
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "INBOX", "class_name": "Inbox" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }]
+}

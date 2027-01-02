@@ -1,0 +1,12 @@
+{
+  "name": "slip-inbox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node setup.mjs"
+  },
+  "devDependencies": {
+    "qrcode-terminal": "^0.12.0",
+    "wrangler": "^4.177.0"
+  }
+}

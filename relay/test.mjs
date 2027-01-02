@@ -1,0 +1,25 @@
+// ทดสอบตู้ในเครื่อง ไม่แตะบัญชีจริง: npx wrangler dev --port 8787 --var KEY:test-key LOCAL:1 แล้ว node test.mjs
+import { createHmac } from 'node:crypto';
+const base = 'http://127.0.0.1:8787', KEY = 'test-key', link = `${base}/in/${createHmac('sha256', KEY).update('write').digest('hex').slice(0, 40)}`;
+let bad = 0;
+const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(ok ? 'ผ่าน' : 'ผิด', what, ok ? '' : `ได้ ${JSON.stringify(got)} ควรเป็น ${JSON.stringify(want)}`); };
+const put = async (body, to = link) => { const r = await fetch(to, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }); return [r.status, (await r.json()).result]; };
+const auth = { authorization: `Bearer ${KEY}` };
+const list = async () => (await (await fetch(base + '/out', { headers: auth })).json()).items;
+const done = (ids) => fetch(base + '/done', { method: 'POST', headers: auth, body: JSON.stringify({ ids }) }).then((r) => r.status);
+await done((await list()).map((x) => x.id));
+const now = new Date(Date.now() - 3600_000), th = new Date(+now + 7 * 3600_000).toISOString().slice(0, 19), one = { amount: '1,240.50', at: th + '+07:00' + '' };
+is('รับยอด', await put(one), [200, 'new']);
+is('ส่งซ้ำไม่ลงซ้ำ', await put(one), [200, 'seen']);
+is('ปี พ.ศ. ใช้ได้', await put({ amount: 85, at: th.replace(/^\d+/, (y) => +y + 543) }), [200, 'new']);
+is('ในตู้มีแค่ยอดกับวันเวลา', (await list()).map(({ id, ...x }) => x).sort((a, b) => a.amount - b.amount), [{ amount: 8500, at: th.slice(0, 16) }, { amount: 124050, at: th.slice(0, 16) }]);
+for (const a of ['', '0.00', 'abc', '12,40.00', '-5', '99,999,999.00', null]) is('ไม่รับยอด ' + a, (await put({ amount: a, at: one.at }))[0], 422);
+is('ไม่ใช่ JSON', (await put('hello'))[0], 422);
+is('ลิงก์ผิด', (await put(one, `${base}/in/${'0'.repeat(40)}`))[0], 403);
+is('อ่านโดยไม่มีกุญแจไม่ได้', (await fetch(base + '/out')).status, 403);
+is('กุญแจฝั่งส่งอ่านไม่ได้', (await fetch(base + '/out', { headers: { authorization: 'Bearer ' + link.split('/').at(-1) } })).status, 403);
+is('เว็บอื่นอ่านไม่ได้', (await fetch(base + '/out', { headers: { ...auth, origin: 'https://evil.example' } })).headers.get('access-control-allow-origin'), null);
+is('แอปอ่านได้', (await fetch(base + '/out', { headers: { ...auth, origin: 'https://autzy2711-svg.github.io' } })).headers.get('access-control-allow-origin'), 'https://autzy2711-svg.github.io');
+is('รับแล้วล้าง', [await done((await list()).map((x) => x.id)), await list()], [200, []]);
+is('รับไปแล้วส่งซ้ำไม่กลับมา', [await put(one), await list()], [[200, 'seen'], []]);
+console.log(bad ? `ผิด ${bad} จุด` : 'ผ่านทั้งหมด'); process.exitCode = bad ? 1 : 0;

@@ -1,13 +1,14 @@
 import { useState } from 'preact/hooks';
+import type { Inbox } from '../data/inbox';
 import type { Store } from '../data/store';
 import { applyChanges, plan } from '../engine/commands';
 import { addDays, cycleStarts, dayOf } from '../engine/dates';
 import { formatBaht, parseBaht } from '../engine/money';
 import type { State } from '../engine/types';
-import { Amount, C, Chip, dayText, focusOnce, FormHead, Heading, Icon, Keypad, Message, newId, pressKey, typed, useForm, useLive, useRun } from './parts';
+import { Amount, C, Chip, dayText, focusOnce, FormHead, Heading, Icon, Keypad, Message, momentText, newId, pressKey, typed, useForm, useLive, useRun } from './parts';
 
 type CatKind = 'pay' | 'in';
-type View = { of: 'day' } | { of: 'bank' } | { of: 'card' } | { of: 'cat'; id: string | null; kind: CatKind };
+type View = { of: 'inbox' } | { of: 'day' } | { of: 'bank' } | { of: 'card' } | { of: 'cat'; id: string | null; kind: CatKind };
 interface Sub { store: Store; form: (open: boolean) => void; run: ReturnType<typeof useRun>['run']; close: () => void }
 
 /** วันสุดท้ายของรอบนี้และวันแรกของรอบใหม่ คิดจากกฎเดียวกับที่ใช้คำนวณเงิน */
@@ -16,13 +17,14 @@ function turnOf(s: State, now: string) {
   return { end: dayText(addDays(next, -1)), next: dayText(next) };
 }
 
-export function SettingsPage({ store, form, back }: { store: Store; form: (open: boolean) => void; back: () => void }) {
+export function SettingsPage({ store, inbox, form, back }: { store: Store; inbox: Inbox; form: (open: boolean) => void; back: () => void }) {
   useLive(store);
   const [view, setView] = useState<View | null>(null);
   const [kind, setKind] = useState<CatKind>('pay');
   const { run, toast, clear } = useRun(store);
   const s = store.state, sub = { store, form, run, close: () => setView(null) };
 
+  if (view?.of === 'inbox') return <InboxForm inbox={inbox} today={dayOf(store.now)} form={form} close={sub.close} />;
   if (view?.of === 'day') return <DayForm {...sub} />;
   if (view?.of === 'cat') return <CatForm {...sub} id={view.id} kind={view.kind} />;
   if (view) return <OpeningForm {...sub} of={view.of} />;
@@ -39,10 +41,29 @@ export function SettingsPage({ store, form, back }: { store: Store; form: (open:
       <section class="band card cats"><div class="row"><h2 class="heading grow">หมวด</h2><Chip on={kind === 'pay'} tap={() => setKind('pay')}>รายจ่าย</Chip><Chip on={kind === 'in'} tap={() => setKind('in')}>รายรับ</Chip></div>
         <div class="grid">{cats.filter((c) => !c.off).map(tile)}<button type="button" class="tile new" aria-label="หมวดใหม่" onClick={open({ of: 'cat', id: null, kind })}><Icon name="add" size={22} color={C.teal} /></button></div>
         {off.length > 0 && <div class="gone"><div class="muted">เลิกใช้แล้ว</div><div class="grid">{off.map(tile)}</div></div>}</section>
-      <section class="links">{row({ of: 'day' }, 'เริ่มรอบทุกวันที่', s.settings.rules.at(-1)!.day)}{row({ of: 'bank' }, 'ยอดบัญชีตอนเริ่มใช้', formatBaht(s.settings.openingBank))}{row({ of: 'card' }, 'ยอดบัตรค้างตอนเริ่มใช้', formatBaht(s.settings.openingCard))}</section>
+      <section class="links">{row({ of: 'day' }, 'เริ่มรอบทุกวันที่', s.settings.rules.at(-1)!.day)}{row({ of: 'bank' }, 'ยอดบัญชีตอนเริ่มใช้', formatBaht(s.settings.openingBank))}{row({ of: 'card' }, 'ยอดบัตรค้างตอนเริ่มใช้', formatBaht(s.settings.openingCard))}{row({ of: 'inbox' }, 'รับสลิปอัตโนมัติ', inbox.linked ? 'เปิด' : 'ปิด')}</section>
     </main>
     {toast}
   </div>;
+}
+
+function InboxForm({ inbox, today, form, close }: { inbox: Inbox; today: string; form: (open: boolean) => void; close: () => void }) {
+  useForm(form);
+  const [text, setText] = useState(''), [warn, setWarn] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!text.trim() || busy) return;
+    setBusy(true); const bad = await inbox.connect(text); setBusy(false);
+    setWarn(bad); if (!bad) setText('');
+  };
+  return <div class="screen"><section class="main">
+    <FormHead title="รับสลิปอัตโนมัติ" close={close} ok={!!text.trim() && !busy} save={save} />
+    <form class="band card slim" onSubmit={(e) => { e.preventDefault(); void save(); }}><Heading text={inbox.linked ? 'เชื่อมแล้ว' : 'รหัสเชื่อมต่อ'} side={inbox.linked && inbox.checked ? `เช็กล่าสุด ${momentText(inbox.checked, today)}` : ''} />
+      {inbox.linked ? <div class="foot plain">สลิปใหม่จะขึ้นในหน้าบันทึก ให้แตะหมวด</div>
+        : <input class="cat-name code" type="password" aria-label="รหัสเชื่อมต่อ" placeholder="แตะค้างแล้ววาง" autocomplete="off" enterkeyhint="done" value={text} onInput={(e) => { setText(e.currentTarget.value); setWarn(null); }} />}</form>
+    <div class="preview">{(warn || busy) && <p class={warn ? 'amber' : 'hint'} role="status">{warn ?? 'กำลังเชื่อม'}</p>}
+      {inbox.linked && <button type="button" class="retire" onClick={() => inbox.disconnect()}>เลิกเชื่อมต่อ</button>}
+      <p class="hint">รับเฉพาะยอดกับวันเวลาผ่านตู้ส่วนตัวของคุณ รูป ชื่อ และเลขบัญชีไม่ออกจากเครื่อง</p></div>
+  </section></div>;
 }
 
 function DayForm({ store, form, run, close }: Sub) {

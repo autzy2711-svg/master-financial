@@ -43,7 +43,8 @@ export const grouped = (text: string): string => { const [whole, dec] = text.spl
 export const fitNum = (shown: string, max: number, room: number): string => { const v = Math.min(max, Math.floor(room / shown.length)); return `min(${v}px, ${(v / 4.3).toFixed(2)}vw)`; };
 
 /** หัวข้อบรรทัดบนของการ์ด ด้านขวาบอกวันเวลาเมื่อไม่ใช่ตอนนี้ */
-export const Heading = ({ text, side }: { text: string; side?: string }) => <h2 class="heading"><span class="grow">{text}</span>{side && <span class="stamp">{side}</span>}</h2>;
+export const Heading = ({ text, side, action }: { text: string; side?: string; action?: { text: string; tap: () => void } | undefined }) => <h2 class="heading"><span class="grow">{text}</span>{side && <span class="stamp">{side}</span>}
+  {action && <button type="button" class="resume" onClick={action.tap}>{action.text}</button>}</h2>;
 
 export function Amount({ text, unit = 'บาท', gold }: { text: string; unit?: string; gold?: boolean }) {
   const shown = grouped(text), empty = !/[1-9]/.test(text);
